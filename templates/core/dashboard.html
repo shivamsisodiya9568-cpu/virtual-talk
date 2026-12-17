@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% block title %}Home — Virtual Talk{% endblock %}
+{% block content %}
+<div class="vt-topbar">
+  <div>
+    <h1 style="font-size:28px; font-weight:800;">Welcome back, <span class="vt-gradient-text">{{ user.get_display_name }}</span></h1>
+    <p style="margin:0; color:var(--vt-muted);">Your friends, rooms, and live conversations in one glowing space.</p>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a href="{% url 'rooms:my_room' %}" class="vt-btn vt-btn-primary">🌌 Enter My 3D Room</a>
+    <a href="{% url 'accounts:avatar_customizer' %}" class="vt-btn vt-btn-secondary">✨ Customize Avatar</a>
+  </div>
+</div>
+
+{% if birthday_friends %}
+  <div class="vt-card vt-card-interactive" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(118,87,255,0.22), rgba(214,91,255,0.18)); border-color:rgba(214,91,255,0.45);">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <div>
+        <h3 style="font-size:18px;">🎂 Birthday Celebration!</h3>
+        <p style="margin:0; color:var(--vt-text);">
+          {% for bf in birthday_friends %}
+            <strong>{{ bf.get_display_name }}</strong> is celebrating their birthday today!
+          {% endfor %}
+        </p>
+      </div>
+      {% for bf in birthday_friends %}
+        <a href="{% url 'rooms:visit' bf.username %}" class="vt-btn vt-btn-accent vt-btn-sm">Visit {{ bf.get_display_name }}'s Room</a>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="vt-grid vt-grid-dash">
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <!-- Friends Online -->
+    <section class="vt-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+        <h2 style="font-size:18px; margin:0;">Friends Online <span class="vt-pill" style="margin-left:6px;">{{ online_friends|length }} active</span></h2>
+        <a href="{% url 'friends:list' %}" style="font-size:13px; font-weight:600;">All Friends ({{ friends|length }}) &rarr;</a>
+      </div>
+      {% if friends %}
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px;">
+          {% for f in friends %}
+            <div class="vt-card-soft vt-card-interactive" style="padding:14px; display:flex; flex-direction:column; gap:12px;">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="vt-avatar">
+                  {% if f.avatar_image %}<img src="{{ f.avatar_image.url }}" alt="{{ f.get_display_name }}" />{% else %}{{ f.initials }}{% endif %}
+                </div>
+                <div style="min-width:0;">
+                  <a href="{% url 'accounts:user_profile' f.username %}" style="font-weight:700; font-size:14px; color:var(--vt-text); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ f.get_display_name }}</a>
+                  <div style="font-size:12px; color:var(--vt-muted);">
+                    <span class="vt-status-dot {% if f.is_recently_active %}vt-status-online{% else %}vt-status-offline{% endif %}"></span>
+                    {{ f.get_mood_status_display }}
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <a href="{% url 'rooms:visit' f.username %}" class="vt-btn vt-btn-primary vt-btn-sm" style="flex:1;">Visit Room</a>
+                <a href="{% url 'messaging:chat' f.username %}" class="vt-btn vt-btn-ghost vt-btn-sm">Chat</a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="color:var(--vt-muted); margin:0;">No friends yet. <a href="{% url 'core:discover' %}">Discover people</a> or share your invite codes!</p>
+      {% endif %}
+    </section>
+
+    <!-- Recent Conversations -->
+    <section class="vt-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+        <h2 style="font-size:18px; margin:0;">Recent Conversations</h2>
+        <a href="{% url 'messaging:inbox' %}" style="font-size:13px; font-weight:600;">Open Inbox &rarr;</a>
+      </div>
+      {% if recent_chats %}
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          {% for item in recent_chats %}
+            <a href="{% url 'messaging:chat' item.other.username %}" class="vt-chat-item" style="background:rgba(255,255,255,0.03);">
+              <div class="vt-avatar vt-avatar-sm">{{ item.other.initials }}</div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:600; font-size:14px;">{{ item.other.get_display_name }}</div>
+                <div style="font-size:12px; color:var(--vt-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  {% if item.last_message %}{{ item.last_message.content }}{% else %}Start a conversation{% endif %}
+                </div>
+              </div>
+              {% if item.unread %}<span class="vt-badge">{{ item.unread }}</span>{% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="color:var(--vt-muted); margin:0;">No conversations yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Right Column -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <!-- Quick Mood Switcher -->
+    <section class="vt-card">
+      <h2 style="font-size:18px; margin-bottom:10px;">Mood &amp; Room Atmosphere</h2>
+      <form id="vt-mood-form" style="display:flex; flex-direction:column; gap:10px;">
+        <select id="vt-mood-select" class="vt-input">
+          {% for val, label in moods %}
+            <option value="{{ val }}" {% if user.mood_status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <input id="vt-mood-note" type="text" class="vt-input" value="{{ user.mood_note }}" placeholder="Short mood note..." maxlength="120" />
+        <button type="submit" class="vt-btn vt-btn-secondary">Update Mood</button>
+      </form>
+      <div id="vt-mood-feedback" style="font-size:12px; color:var(--vt-online); margin-top:6px;"></div>
+    </section>
+
+    <!-- Offline Room Notes -->
+    {% if unread_room_notes %}
+      <section class="vt-card">
+        <h2 style="font-size:18px; margin-bottom:10px;">New Notes in Your Room</h2>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          {% for note in unread_room_notes %}
+            <div class="vt-card-soft" style="padding:10px 12px;">
+              <div style="font-weight:600; font-size:13px;">{{ note.author.get_display_name }}</div>
+              <div style="font-size:13px; color:var(--vt-muted);">{{ note.content }}</div>
+            </div>
+          {% endfor %}
+        </div>
+        <a href="{% url 'rooms:my_room' %}" class="vt-btn vt-btn-ghost vt-btn-sm" style="margin-top:10px; width:100%;">Open Room Notes</a>
+      </section>
+    {% endif %}
+
+    <!-- Recent Notifications -->
+    <section class="vt-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <h2 style="font-size:18px; margin:0;">Activity &amp; Alerts</h2>
+        <a href="{% url 'notifications:center' %}" style="font-size:13px; font-weight:600;">View All &rarr;</a>
+      </div>
+      {% if recent_notifications %}
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          {% for n in recent_notifications %}
+            <div style="padding:10px 12px; border-radius:10px; border:1px solid var(--vt-border); background:{% if not n.is_read %}rgba(118,87,255,0.14){% else %}rgba(255,255,255,0.03){% endif %};">
+              <div style="font-weight:600; font-size:13px;">{{ n.title }}</div>
+              <div style="font-size:12px; color:var(--vt-muted);">{{ n.body }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="color:var(--vt-muted); margin:0;">All caught up!</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<script>
+  document.getElementById('vt-mood-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const res = await fetch('{% url "accounts:api_update_mood" %}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': '{{ csrf_token }}'
+      },
+      body: JSON.stringify({
+        mood_status: document.getElementById('vt-mood-select').value,
+        mood_note: document.getElementById('vt-mood-note').value
+      })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('vt-mood-feedback').textContent = 'Mood & room atmosphere updated!';
+    }
+  });
+</script>
+{% endblock %}

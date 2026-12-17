@@ -1,0 +1,136 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Virtual Talk — Beyond Chat. Into a World.{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/virtual_talk.css' %}" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="vt-loader" id="vt-loader" aria-hidden="true">
+    <div class="vt-loader-ring"></div>
+  </div>
+  <div class="vt-bg-aurora" aria-hidden="true">
+    <div class="vt-orb vt-orb-1"></div>
+    <div class="vt-orb vt-orb-2"></div>
+    <div class="vt-orb vt-orb-3"></div>
+  </div>
+  <canvas id="vt-particles-canvas" aria-hidden="true"></canvas>
+
+{% if user.is_authenticated %}
+<div class="vt-shell">
+  <aside class="vt-sidebar" aria-label="Primary navigation">
+    <a href="{% url 'core:dashboard' %}" class="vt-logo">
+      <div class="vt-logo-mark">VT</div>
+      <div>
+        <span class="vt-logo-text">Virtual Talk</span>
+        <span class="vt-logo-sub">Beyond Chat. Into a World.</span>
+      </div>
+    </a>
+
+    <nav class="vt-nav">
+      <a href="{% url 'core:dashboard' %}" class="vt-nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+        <span class="vt-nav-left"><span>🏠</span><span>Home</span></span>
+      </a>
+      <a href="{% url 'friends:list' %}" class="vt-nav-link {% if request.resolver_match.app_name == 'friends' %}active{% endif %}">
+        <span class="vt-nav-left"><span>👥</span><span>Friends</span></span>
+        {% if pending_friend_requests_count %}<span class="vt-badge">{{ pending_friend_requests_count }}</span>{% endif %}
+      </a>
+      <a href="{% url 'messaging:inbox' %}" class="vt-nav-link {% if request.resolver_match.app_name == 'messaging' %}active{% endif %}">
+        <span class="vt-nav-left"><span>💬</span><span>Messages</span></span>
+        {% if unread_messages_count %}<span class="vt-badge">{{ unread_messages_count }}</span>{% endif %}
+      </a>
+      <a href="{% url 'core:discover' %}" class="vt-nav-link {% if request.resolver_match.url_name == 'discover' %}active{% endif %}">
+        <span class="vt-nav-left"><span>✨</span><span>Discover</span></span>
+      </a>
+      <a href="{% url 'notifications:center' %}" class="vt-nav-link {% if request.resolver_match.app_name == 'notifications' %}active{% endif %}">
+        <span class="vt-nav-left"><span>🔔</span><span>Notifications</span></span>
+        {% if unread_notifications_count %}<span class="vt-badge" id="vt-notif-badge">{{ unread_notifications_count }}</span>{% endif %}
+      </a>
+      <a href="{% url 'rooms:my_room' %}" class="vt-nav-link {% if request.resolver_match.app_name == 'rooms' %}active{% endif %}">
+        <span class="vt-nav-left"><span>🌌</span><span>My 3D Room</span></span>
+      </a>
+      <a href="{% url 'accounts:profile' %}" class="vt-nav-link {% if request.resolver_match.app_name == 'accounts' and request.resolver_match.url_name != 'invites' %}active{% endif %}">
+        <span class="vt-nav-left"><span>🪪</span><span>Profile</span></span>
+      </a>
+      <a href="{% url 'core:settings' %}" class="vt-nav-link {% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
+        <span class="vt-nav-left"><span>⚙️</span><span>Settings</span></span>
+      </a>
+    </nav>
+
+    <div class="vt-card-soft" style="padding:12px 14px; margin-top:12px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="vt-avatar vt-avatar-sm">
+          {% if user.avatar_image %}
+            <img src="{{ user.avatar_image.url }}" alt="{{ user.get_display_name }}" />
+          {% else %}
+            {{ user.initials }}
+          {% endif %}
+        </div>
+        <div style="min-width:0; flex:1;">
+          <div style="font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ user.get_display_name }}</div>
+          <div style="font-size:11px; color:var(--vt-muted);">
+            <span class="vt-status-dot vt-status-online"></span> {{ user.get_mood_status_display }}
+          </div>
+        </div>
+      </div>
+      <a href="{% url 'accounts:logout' %}" class="vt-btn vt-btn-ghost vt-btn-sm" style="width:100%; margin-top:10px;">Log out</a>
+    </div>
+  </aside>
+
+  <main class="vt-main">
+    {% if messages %}
+      <div class="vt-alerts">
+        {% for message in messages %}
+          <div class="vt-alert {% if message.tags %}vt-alert-{{ message.tags }}{% endif %}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <nav class="vt-mobile-nav" aria-label="Mobile navigation">
+    <a href="{% url 'core:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">🏠<span>Home</span></a>
+    <a href="{% url 'friends:list' %}" class="{% if request.resolver_match.app_name == 'friends' %}active{% endif %}">👥<span>Friends</span></a>
+    <a href="{% url 'rooms:my_room' %}" class="{% if request.resolver_match.app_name == 'rooms' %}active{% endif %}">🌌<span>Room</span></a>
+    <a href="{% url 'messaging:inbox' %}" class="{% if request.resolver_match.app_name == 'messaging' %}active{% endif %}">💬<span>Chat</span></a>
+    <a href="{% url 'notifications:center' %}" class="{% if request.resolver_match.app_name == 'notifications' %}active{% endif %}">🔔<span>Alerts</span></a>
+  </nav>
+</div>
+
+<div class="vt-toast-container" id="vt-toast-container"></div>
+<script>
+  (function () {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}/ws/notifications/`);
+    ws.onmessage = function (e) {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.event === 'notification' && data.notification) {
+          const n = data.notification;
+          const container = document.getElementById('vt-toast-container');
+          const toast = document.createElement('div');
+          toast.className = 'vt-toast';
+          toast.innerHTML = `<div style="font-weight:700; font-size:13px;">${n.title}</div><div style="font-size:12px; color:var(--vt-muted); margin-top:2px;">${n.body || ''}</div>`;
+          container.appendChild(toast);
+          setTimeout(() => toast.remove(), 5000);
+        }
+      } catch (_) {}
+    };
+  })();
+</script>
+{% else %}
+  <div style="position:relative; z-index:2;">
+    {% block public_content %}{% endblock %}
+  </div>
+{% endif %}
+<script src="{% static 'js/vt_motion.js' %}"></script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

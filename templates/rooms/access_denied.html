@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Private Room — Virtual Talk{% endblock %}
+{% block content %}
+<div class="vt-card" style="max-width:540px; margin:40px auto; text-align:center; padding:36px;">
+  <div style="font-size:42px; margin-bottom:10px;">🔒</div>
+  <h2>Private Room</h2>
+  <p style="color:var(--vt-text-2);">
+    <strong>{{ owner.get_display_name }}'s</strong> personal room is private and only accessible to accepted friends.
+  </p>
+  <div style="display:flex; gap:10px; justify-content:center; margin-top:20px;">
+    <a href="{% url 'accounts:user_profile' owner.username %}" class="vt-btn vt-btn-primary">View Profile</a>
+    <a href="{% url 'core:dashboard' %}" class="vt-btn vt-btn-ghost">Back to Home</a>
+  </div>
+</div>
+{% endblock %}

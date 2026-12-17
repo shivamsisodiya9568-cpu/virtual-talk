@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}{{ profile_user.get_display_name }} — Virtual Talk{% endblock %}
+{% block content %}
+<div class="vt-card" style="margin-bottom:20px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px;">
+    <div style="display:flex; align-items:center; gap:18px;">
+      <div class="vt-avatar vt-avatar-lg">
+        {% if profile_user.avatar_image %}
+          <img src="{{ profile_user.avatar_image.url }}" alt="{{ profile_user.get_display_name }}" />
+        {% else %}
+          {{ profile_user.initials }}
+        {% endif %}
+      </div>
+      <div>
+        <h1 style="font-size:24px; margin:0;">{{ profile_user.get_display_name }}</h1>
+        <div style="color:var(--vt-text-2); font-size:14px;">
+          @{{ profile_user.username }} &bull;
+          <span class="vt-status-dot {% if profile_user.is_recently_active %}vt-status-online{% else %}vt-status-offline{% endif %}"></span>
+          {% if profile_user.is_recently_active %}Online{% else %}Offline{% endif %}
+          &bull; Mood: <strong>{{ profile_user.get_mood_status_display }}</strong>
+        </div>
+        {% if profile_user.mood_note %}
+          <div class="vt-pill vt-pill-warm" style="margin-top:8px;">{{ profile_user.mood_note }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      {% if is_self %}
+        <a href="{% url 'accounts:profile_edit' %}" class="vt-btn vt-btn-secondary">Edit Profile</a>
+        <a href="{% url 'accounts:avatar_customizer' %}" class="vt-btn vt-btn-primary">Customize 3D Avatar</a>
+        <a href="{% url 'accounts:invites' %}" class="vt-btn vt-btn-ghost">Invite Codes</a>
+      {% elif is_friend %}
+        <a href="{% url 'rooms:visit' profile_user.username %}" class="vt-btn vt-btn-primary">Visit 3D Room</a>
+        <a href="{% url 'messaging:chat' profile_user.username %}" class="vt-btn vt-btn-secondary">Message</a>
+        <form method="post" action="{% url 'friends:remove_friend' profile_user.username %}">
+          {% csrf_token %}
+          <button type="submit" class="vt-btn vt-btn-ghost">Remove Friend</button>
+        </form>
+      {% elif pending_received %}
+        <form method="post" action="{% url 'friends:accept_request' pending_received.id %}">
+          {% csrf_token %}
+          <button type="submit" class="vt-btn vt-btn-primary">Accept Friend Request</button>
+        </form>
+      {% elif pending_sent %}
+        <span class="vt-pill">Friend Request Sent</span>
+      {% else %}
+        <form method="post" action="{% url 'friends:send_request' profile_user.username %}">
+          {% csrf_token %}
+          <button type="submit" class="vt-btn vt-btn-primary">Send Friend Request</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <p style="margin:18px 0 0; color:var(--vt-text-2);">{{ profile_user.bio|default:"No bio added yet." }}</p>
+  {% if profile_user.birthday %}
+    <div style="margin-top:10px; font-size:13px; color:var(--vt-text-2);">🎂 Birthday: {{ profile_user.birthday|date:"F j" }}</div>
+  {% endif %}
+</div>
+
+{% if not is_self %}
+<div class="vt-card">
+  <h3 style="font-size:16px;">Safety &amp; Moderation</h3>
+  <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+    <form method="post" action="{% url 'friends:block_user' profile_user.username %}">
+      {% csrf_token %}
+      <button type="submit" class="vt-btn vt-btn-danger vt-btn-sm">Block @{{ profile_user.username }}</button>
+    </form>
+    <form method="post" action="{% url 'friends:report_user' profile_user.username %}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      {% csrf_token %}
+      <select name="reason" class="vt-input" style="width:auto;">
+        <option value="harassment">Harassment</option>
+        <option value="spam">Spam</option>
+        <option value="inappropriate">Inappropriate Content</option>
+        <option value="other">Other</option>
+      </select>
+      <input type="text" name="details" class="vt-input" style="width:220px;" placeholder="Optional details..." />
+      <button type="submit" class="vt-btn vt-btn-ghost vt-btn-sm">Report User</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

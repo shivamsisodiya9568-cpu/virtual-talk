@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block public_content %}
+<div style="min-height:100vh; display:flex; flex-direction:column;">
+  <header style="max-width:1220px; width:100%; margin:0 auto; padding:26px 24px; display:flex; align-items:center; justify-content:space-between;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <div class="vt-logo-mark">VT</div>
+      <div>
+        <span class="vt-logo-text">Virtual Talk</span>
+        <span class="vt-logo-sub">Beyond Chat. Into a World.</span>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-ghost">Log in</a>
+      <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Join with Invite</a>
+    </div>
+  </header>
+
+  <section style="max-width:1220px; width:100%; margin:28px auto 70px; padding:0 24px; display:grid; grid-template-columns:1.15fr 1fr; gap:44px; align-items:center;">
+    <div>
+      <span class="vt-pill vt-pill-warm" style="margin-bottom:16px;">✨ Invite-Only 3D Social Universe</span>
+      <h1 style="font-size:52px; line-height:1.08; margin-bottom:18px; font-weight:800;">
+        Beyond Chat.<br><span class="vt-gradient-text">Into a World.</span>
+      </h1>
+      <p style="font-size:17px; color:var(--vt-muted); margin-bottom:28px; max-width:540px;">
+        Step into cinematic, atmospheric 3D rooms with your closest friends. Customize expressive avatars, share live canvases, and talk in real time.
+      </p>
+      <div style="display:flex; gap:14px; flex-wrap:wrap;">
+        <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Enter with Invite Code</a>
+        <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-secondary">Sign In</a>
+      </div>
+      <div class="vt-card" style="margin-top:28px; max-width:500px; padding:16px 20px;">
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px; color:#D9CEFF;">🚀 Demo Access Ready</div>
+        <div style="font-size:13px; color:var(--vt-muted);">
+          Invite Code: <code>VT-WELCOME-2026</code> &bull; Demo login: <code>aria</code> / <code>VirtualTalk123!</code>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid; gap:16px;">
+      <div class="vt-card vt-card-interactive">
+        <h3 style="font-size:17px;">🌌 Cinematic 3D Spaces</h3>
+        <p style="margin:0; font-size:13px; color:var(--vt-muted);">Twilight panoramic windows, ambient purple-warm lighting, procedural hardwood floors, and private friend-only access.</p>
+      </div>
+      <div class="vt-card vt-card-interactive">
+        <h3 style="font-size:17px;">💬 Real-Time &amp; Persistent Chat</h3>
+        <p style="margin:0; font-size:13px; color:var(--vt-muted);">Live WebSocket messaging, emoji reactions, read receipts, typing indicators, and offline room guestbook notes.</p>
+      </div>
+      <div class="vt-card vt-card-interactive">
+        <h3 style="font-size:17px;">🎨 Shared Drawing &amp; Group Quizzes</h3>
+        <p style="margin:0; font-size:13px; color:var(--vt-muted);">Sketch together on a live room canvas, unlock secret rooms, and celebrate friendship memories.</p>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

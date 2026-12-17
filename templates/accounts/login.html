@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block public_content %}
+<div style="min-height:100vh; display:grid; place-items:center; padding:24px;">
+  <div class="vt-card" style="max-width:430px; width:100%; padding:34px;">
+    <a href="{% url 'core:landing' %}" class="vt-logo" style="padding:0 0 20px;">
+      <div class="vt-logo-mark">VT</div>
+      <div>
+        <span class="vt-logo-text">Virtual Talk</span>
+        <span class="vt-logo-sub">Beyond Chat. Into a World.</span>
+      </div>
+    </a>
+    <h1 style="font-size:26px;">Welcome back</h1>
+    <p style="color:var(--vt-muted); margin-bottom:22px;">Sign in to enter your 3D world and connect with friends.</p>
+
+    <form method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="vt-alert vt-alert-error" style="margin-bottom:14px;">{{ form.non_field_errors }}</div>
+      {% endif %}
+      <div class="vt-form-group">
+        <label class="vt-label">Username</label>
+        {{ form.username }}
+      </div>
+      <div class="vt-form-group">
+        <label class="vt-label">Password</label>
+        {{ form.password }}
+      </div>
+      <button type="submit" class="vt-btn vt-btn-primary" style="width:100%; margin-top:4px;">Log In</button>
+    </form>
+
+    <p style="margin:20px 0 0; font-size:13px; color:var(--vt-muted); text-align:center;">
+      Have an invite code? <a href="{% url 'accounts:signup' %}">Create an account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Edit Profile — Virtual Talk{% endblock %}
+{% block content %}
+<div class="vt-topbar">
+  <div>
+    <h1 style="font-size:26px;">Edit Profile</h1>
+    <p style="margin:0; color:var(--vt-text-2);">Update how your friends see you across Virtual Talk.</p>
+  </div>
+  <a href="{% url 'accounts:profile' %}" class="vt-btn vt-btn-ghost">Back to Profile</a>
+</div>
+
+<div class="vt-card" style="max-width:640px;">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="vt-form-group">
+        <label class="vt-label">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}
+          <div style="color:var(--vt-error); font-size:12px;">{{ field.errors|striptags }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <button type="submit" class="vt-btn vt-btn-primary">Save Changes</button>
+  </form>
+</div>
+{% endblock %}

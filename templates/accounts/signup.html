@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block public_content %}
+<div style="min-height:100vh; display:grid; place-items:center; padding:24px;">
+  <div class="vt-card" style="max-width:470px; width:100%; padding:34px;">
+    <a href="{% url 'core:landing' %}" class="vt-logo" style="padding:0 0 20px;">
+      <div class="vt-logo-mark">VT</div>
+      <div>
+        <span class="vt-logo-text">Virtual Talk</span>
+        <span class="vt-logo-sub">Invite-Only Registration</span>
+      </div>
+    </a>
+    <h1 style="font-size:26px;">Join Virtual Talk</h1>
+    <p style="color:var(--vt-muted); margin-bottom:20px;">Enter your invite code to unlock your personal 3D room and avatar.</p>
+
+    <form method="post">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="vt-form-group">
+          <label class="vt-label">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}
+            <div style="color:var(--vt-error); font-size:12px; margin-top:4px;">{{ field.errors|striptags }}</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="vt-btn vt-btn-primary" style="width:100%; margin-top:6px;">Create Account</button>
+    </form>
+
+    <p style="margin:20px 0 0; font-size:13px; color:var(--vt-muted); text-align:center;">
+      Already have an account? <a href="{% url 'accounts:login' %}">Log in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

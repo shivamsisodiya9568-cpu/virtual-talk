@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Avatar Studio — Virtual Talk{% endblock %}
+{% block extra_head %}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+{% endblock %}
+{% block content %}
+<div class="vt-topbar">
+  <div>
+    <h1 style="font-size:26px;">3D Avatar Studio</h1>
+    <p style="margin:0; color:var(--vt-text-2);">Pick a ready-made preset or customize every detail.</p>
+  </div>
+  <a href="{% url 'rooms:my_room' %}" class="vt-btn vt-btn-secondary">Preview in My Room</a>
+</div>
+
+<div class="vt-grid vt-grid-2">
+  <div class="vt-card" style="padding:14px;">
+    <div id="avatar-preview-canvas" style="width:100%; height:440px; border-radius:12px; overflow:hidden;"></div>
+  </div>
+
+  <div class="vt-card">
+    <h3 style="margin-bottom:10px;">Ready-Made Presets</h3>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px;">
+      {% for key, p in presets.items %}
+        <button type="button" class="vt-btn vt-btn-secondary vt-btn-sm preset-btn" data-preset="{{ key }}">{{ p.label }}</button>
+      {% endfor %}
+    </div>
+
+    <div class="vt-form-group">
+      <label class="vt-label">Skin Tone</label>
+      <select id="cfg-skin" class="vt-input">
+        <option value="#FFDBAC">Light Warm</option>
+        <option value="#F1C27D">Golden Peach</option>
+        <option value="#E0AC69">Honey Tan</option>
+        <option value="#C68642">Caramel</option>
+        <option value="#8D5524">Deep Espresso</option>
+      </select>
+    </div>
+
+    <div class="vt-form-group">
+      <label class="vt-label">Hairstyle</label>
+      <select id="cfg-hair-style" class="vt-input">
+        <option value="short_wave">Short Wave</option>
+        <option value="long_straight">Long Straight</option>
+        <option value="curly_bob">Curly Bob</option>
+        <option value="bun_updo">Top Bun</option>
+      </select>
+    </div>
+
+    <div class="vt-form-group">
+      <label class="vt-label">Hair Color</label>
+      <input id="cfg-hair-color" type="color" class="vt-input" style="height:44px; padding:4px;" />
+    </div>
+
+    <div class="vt-form-group">
+      <label class="vt-label">Outfit Style &amp; Color</label>
+      <div style="display:flex; gap:10px;">
+        <select id="cfg-outfit-style" class="vt-input">
+          <option value="knit_sweater">Knit Sweater</option>
+          <option value="hoodie">Cozy Hoodie</option>
+          <option value="turtleneck">Turtleneck</option>
+          <option value="cardigan">Cardigan</option>
+        </select>
+        <input id="cfg-outfit-color" type="color" class="vt-input" style="width:90px; height:44px; padding:4px;" />
+      </div>
+    </div>
+
+    <div class="vt-form-group">
+      <label class="vt-label">Accessory</label>
+      <select id="cfg-accessory" class="vt-input">
+        <option value="none">None</option>
+        <option value="glasses">Minimal Glasses</option>
+        <option value="headphones">Studio Headphones</option>
+        <option value="scarf">Warm Scarf</option>
+      </select>
+    </div>
+
+    <button id="save-avatar-btn" class="vt-btn vt-btn-primary" style="width:100%;">Save Avatar to Profile</button>
+    <div id="avatar-save-msg" style="margin-top:8px; font-size:13px; color:var(--vt-online);"></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'js/vt_3d.js' %}"></script>
+<script>
+  const PRESETS = {{ presets|safe }};
+  let currentCfg = {{ avatar_config|safe }};
+  const preview = VT3D.initAvatarPreview('avatar-preview-canvas', currentCfg);
+
+  function syncControls() {
+    document.getElementById('cfg-skin').value = currentCfg.skin_tone || '#F1C27D';
+    document.getElementById('cfg-hair-style').value = currentCfg.hair_style || 'short_wave';
+    document.getElementById('cfg-hair-color').value = currentCfg.hair_color || '#2C222B';
+    document.getElementById('cfg-outfit-style').value = currentCfg.outfit_style || 'knit_sweater';
+    document.getElementById('cfg-outfit-color').value = currentCfg.outfit_color || '#6657E8';
+    document.getElementById('cfg-accessory').value = currentCfg.accessory || 'none';
+  }
+  syncControls();
+
+  function updateFromControls() {
+    currentCfg.skin_tone = document.getElementById('cfg-skin').value;
+    currentCfg.hair_style = document.getElementById('cfg-hair-style').value;
+    currentCfg.hair_color = document.getElementById('cfg-hair-color').value;
+    currentCfg.outfit_style = document.getElementById('cfg-outfit-style').value;
+    currentCfg.outfit_color = document.getElementById('cfg-outfit-color').value;
+    currentCfg.accessory = document.getElementById('cfg-accessory').value;
+    preview.updateConfig(currentCfg);
+  }
+
+  ['cfg-skin', 'cfg-hair-style', 'cfg-hair-color', 'cfg-outfit-style', 'cfg-outfit-color', 'cfg-accessory'].forEach(id => {
+    document.getElementById(id).addEventListener('change', updateFromControls);
+  });
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = PRESETS[btn.dataset.preset];
+      if (p) {
+        currentCfg = { ...currentCfg, ...p, preset: btn.dataset.preset };
+        syncControls();
+        preview.updateConfig(currentCfg);
+      }
+    });
+  });
+
+  document.getElementById('save-avatar-btn').addEventListener('click', async () => {
+    const res = await fetch('{% url "accounts:api_save_avatar" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+      body: JSON.stringify(currentCfg),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('avatar-save-msg').textContent = 'Avatar saved to your profile!';
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Invite Codes — Virtual Talk{% endblock %}
+{% block content %}
+<div class="vt-topbar">
+  <div>
+    <h1 style="font-size:26px;">Your Invite Codes</h1>
+    <p style="margin:0; color:var(--vt-text-2);">Virtual Talk is invite-only. Share a code to invite a friend.</p>
+  </div>
+  <form method="post" action="{% url 'accounts:generate_invite' %}">
+    {% csrf_token %}
+    <button type="submit" class="vt-btn vt-btn-primary">Generate New Invite</button>
+  </form>
+</div>
+
+<div class="vt-grid vt-grid-3">
+  {% for inv in invites %}
+    <div class="vt-card">
+      <div style="font-family:monospace; font-size:18px; font-weight:700; color:#A78BFA;">{{ inv.code }}</div>
+      <div style="font-size:13px; color:var(--vt-muted); margin-top:6px;">
+        {% if inv.is_valid %}
+          <span class="vt-pill" style="background:rgba(54,211,153,0.16); border-color:rgba(54,211,153,0.35); color:#6EE7B7;">Available</span>
+        {% else %}
+          <span class="vt-pill">Used {% if inv.used_by %}by @{{ inv.used_by.username }}{% endif %}</span>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% block title %}Messages — Virtual Talk{% endblock %}
+{% block content %}
+<div class="vt-topbar">
+  <div>
+    <h1 style="font-size:26px;">Messages</h1>
+    <p style="margin:0; color:var(--vt-text-2);">Real-time private conversations with your friends.</p>
+  </div>
+</div>
+
+<div class="vt-chat-shell">
+  <aside class="vt-chat-list">
+    <div style="font-size:12px; font-weight:700; color:var(--vt-text-2); text-transform:uppercase; padding:6px 8px;">Conversations</div>
+    {% for item in conv_items %}
+      <a href="{% url 'messaging:chat' item.other.username %}" class="vt-chat-item {% if active_other and active_other.id == item.other.id %}active{% endif %}">
+        <div class="vt-avatar vt-avatar-sm">{{ item.other.initials }}</div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:600; font-size:14px;">{{ item.other.get_display_name }}</div>
+          <div style="font-size:12px; color:var(--vt-text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            {% if item.last_message %}{{ item.last_message.content }}{% else %}No messages yet{% endif %}
+          </div>
+        </div>
+        {% if item.unread %}<span class="vt-badge">{{ item.unread }}</span>{% endif %}
+      </a>
+    {% endfor %}
+
+    <div style="font-size:12px; font-weight:700; color:var(--vt-text-2); text-transform:uppercase; padding:14px 8px 6px;">Friends</div>
+    {% for f in friends %}
+      <a href="{% url 'messaging:chat' f.username %}" class="vt-chat-item {% if active_other and active_other.id == f.id %}active{% endif %}">
+        <div class="vt-avatar vt-avatar-sm">{{ f.initials }}</div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:600; font-size:13px;">{{ f.get_display_name }}</div>
+          <div style="font-size:11px; color:var(--vt-text-2);">
+            <span class="vt-status-dot {% if f.is_recently_active %}vt-status-online{% else %}vt-status-offline{% endif %}"></span>
+            {% if f.is_recently_active %}Online{% else %}Offline{% endif %}
+          </div>
+        </div>
+      </a>
+    {% empty %}
+      <p style="font-size:13px; color:var(--vt-text-2); padding:8px;">Add friends to start chatting.</p>
+    {% endfor %}
+  </aside>
+
+  <section class="vt-chat-thread">
+    {% if active_conv and active_other %}
+      <div style="padding:14px 20px; border-bottom:1px solid var(--vt-border); display:flex; align-items:center; justify-content:space-between;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="vt-avatar vt-avatar-sm">{{ active_other.initials }}</div>
+          <div>
+            <div style="font-weight:700; font-size:15px;">{{ active_other.get_display_name }}</div>
+            <div id="vt-typing-indicator" style="font-size:12px; color:var(--vt-text-2);">
+              {% if active_other.is_recently_active %}Online{% else %}Offline &mdash; messages stay saved{% endif %}
+            </div>
+          </div>
+        </div>
+        <a href="{% url 'rooms:visit' active_other.username %}" class="vt-btn vt-btn-secondary vt-btn-sm">Visit 3D Room</a>
+      </div>
+
+      <div class="vt-chat-messages" id="vt-chat-messages">
+        {% for msg in thread_messages %}
+          <div class="vt-msg {% if msg.sender_id == user.id %}vt-msg-me{% else %}vt-msg-them{% endif %}" data-msg-id="{{ msg.id }}">
+            <div>{{ msg.content }}</div>
+            <div class="vt-msg-meta">
+              <span>{{ msg.created_at|date:"H:i" }}</span>
+              {% if msg.sender_id == user.id %}
+                <span class="vt-read-status">{% if msg.is_read %}Read{% else %}Sent{% endif %}</span>
+              {% endif %}
+            </div>
+            <div class="vt-reactions">
+              {% for emoji, count in msg.reaction_summary.items %}
+                <button type="button" class="vt-react-btn" onclick="sendReaction({{ msg.id }}, '{{ emoji }}')">{{ emoji }} {{ count }}</button>
+              {% endfor %}
+              <button type="button" class="vt-react-btn" onclick="sendReaction({{ msg.id }}, '❤️')" title="React ❤️">+</button>
+            </div>
+          </div>
+        {% empty %}
+          <p style="color:var(--vt-text-2); text-align:center; margin:auto 0;">Say hello to {{ active_other.get_display_name }}!</p>
+        {% endfor %}
+      </div>
+
+      <form id="vt-chat-form" method="post" action="{% url 'messaging:send_http' active_other.username %}" style="padding:14px 18px; border-top:1px solid var(--vt-border); display:flex; gap:10px; align-items:center;">
+        {% csrf_token %}
+        <button type="button" class="vt-btn vt-btn-ghost vt-btn-sm" onclick="insertEmoji('😊')">😊</button>
+        <button type="button" class="vt-btn vt-btn-ghost vt-btn-sm" onclick="insertEmoji('🎉')">🎉</button>
+        <input id="vt-chat-input" name="content" type="text" class="vt-input" placeholder="Write a message..." autocomplete="off" required />
+        <button type="submit" class="vt-btn vt-btn-primary">Send</button>
+      </form>
+    {% else %}
+      <div style="margin:auto; text-align:center; padding:30px; color:var(--vt-text-2);">
+        <h3>Select a friend to start chatting</h3>
+        <p>All your messages are persisted securely, even when friends are offline.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if active_conv %}
+<script>
+  const CONV_ID = {{ active_conv.id }};
+  const MY_USER_ID = {{ user.id }};
+  const msgBox = document.getElementById('vt-chat-messages');
+  const chatInput = document.getElementById('vt-chat-input');
+  const typingEl = document.getElementById('vt-typing-indicator');
+  msgBox.scrollTop = msgBox.scrollHeight;
+
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const chatWs = new WebSocket(`${proto}//${location.host}/ws/chat/${CONV_ID}/`);
+
+  chatWs.onopen = function () {
+    chatWs.send(JSON.stringify({ action: 'mark_read' }));
+  };
+
+  chatWs.onmessage = function (e) {
+    const data = JSON.parse(e.data);
+    if (data.event === 'message') {
+      const m = data.message;
+      const div = document.createElement('div');
+      div.className = `vt-msg ${m.sender_id === MY_USER_ID ? 'vt-msg-me' : 'vt-msg-them'}`;
+      div.dataset.msgId = m.id;
+      div.innerHTML = `
+        <div></div>
+        <div class="vt-msg-meta">
+          <span>${m.created_at}</span>
+          ${m.sender_id === MY_USER_ID ? '<span class="vt-read-status">Sent</span>' : ''}
+        </div>
+        <div class="vt-reactions">
+          <button type="button" class="vt-react-btn" onclick="sendReaction(${m.id}, '❤️')">+</button>
+        </div>
+      `;
+      div.firstElementChild.textContent = m.content;
+      msgBox.appendChild(div);
+      msgBox.scrollTop = msgBox.scrollHeight;
+      if (m.sender_id !== MY_USER_ID) {
+        chatWs.send(JSON.stringify({ action: 'mark_read' }));
+      }
+    } else if (data.event === 'typing') {
+      typingEl.textContent = data.is_typing ? `${data.display_name} is typing...` : 'Online';
+    } else if (data.event === 'read_receipt') {
+      data.message_ids.forEach(id => {
+        const el = document.querySelector(`[data-msg-id="${id}"] .vt-read-status`);
+        if (el) el.textContent = 'Read';
+      });
+    } else if (data.event === 'reaction') {
+      const wrap = document.querySelector(`[data-msg-id="${data.message_id}"] .vt-reactions`);
+      if (wrap) {
+        wrap.innerHTML = Object.entries(data.reactions)
+          .map(([em, cnt]) => `<button type="button" class="vt-react-btn" onclick="sendReaction(${data.message_id}, '${em}')">${em} ${cnt}</button>`)
+          .join('') + `<button type="button" class="vt-react-btn" onclick="sendReaction(${data.message_id}, '❤️')">+</button>`;
+      }
+    }
+  };
+
+  document.getElementById('vt-chat-form').addEventListener('submit', function (e) {
+    if (chatWs.readyState === WebSocket.OPEN) {
+      e.preventDefault();
+      const val = chatInput.value.trim();
+      if (!val) return;
+      chatWs.send(JSON.stringify({ action: 'send_message', content: val }));
+      chatWs.send(JSON.stringify({ action: 'typing', is_typing: false }));
+      chatInput.value = '';
+    }
+  });
+
+  let typingTimer = null;
+  chatInput.addEventListener('input', function () {
+    if (chatWs.readyState !== WebSocket.OPEN) return;
+    chatWs.send(JSON.stringify({ action: 'typing', is_typing: true }));
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => {
+      chatWs.send(JSON.stringify({ action: 'typing', is_typing: false }));
+    }, 1200);
+  });
+
+  function sendReaction(msgId, emoji) {
+    if (chatWs.readyState === WebSocket.OPEN) {
+      chatWs.send(JSON.stringify({ action: 'react', message_id: msgId, emoji }));
+    }
+  }
+
+  function insertEmoji(em) {
+    chatInput.value += em;
+    chatInput.focus();
+  }
+</script>
+{% endif %}
+{% endblock %}
