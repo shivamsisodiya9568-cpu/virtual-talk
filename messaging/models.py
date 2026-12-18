@@ -51,7 +51,15 @@ class Message(models.Model):
         on_delete=models.CASCADE,
         related_name='sent_messages',
     )
-    content = models.TextField(max_length=2000)
+    reply_to = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='replies',
+    )
+    content = models.TextField(max_length=2000, blank=True)
+    image = models.ImageField(upload_to='chat_images/', blank=True, null=True)
     is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -66,13 +74,24 @@ class Message(models.Model):
         return counts
 
     def to_dict(self):
+        reply_data = None
+        if self.reply_to:
+            reply_data = {
+                'id': self.reply_to.id,
+                'sender_name': self.reply_to.sender.get_display_name(),
+                'content': (self.reply_to.content or '📷 Image')[:80],
+            }
         return {
             'id': self.id,
             'conversation_id': self.conversation_id,
             'sender_id': self.sender_id,
             'sender_username': self.sender.username,
             'sender_name': self.sender.get_display_name(),
+            'sender_initials': self.sender.initials(),
+            'sender_avatar_url': self.sender.avatar_image.url if self.sender.avatar_image else '',
             'content': self.content,
+            'image_url': self.image.url if self.image else '',
+            'reply_to': reply_data,
             'is_read': self.is_read,
             'created_at': self.created_at.strftime('%H:%M'),
             'reactions': self.reaction_summary(),
@@ -121,3 +140,37 @@ class RoomNote(models.Model):
 
     def __str__(self):
         return f'Note by {self.author.username} in {self.room.owner.username} room'
+
+
+class RoomChatMessage(models.Model):
+    """Persistent common group chat messages inside a 3D virtual room."""
+    room = models.ForeignKey(
+        'rooms.VirtualRoom',
+        on_delete=models.CASCADE,
+        related_name='chat_messages',
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='room_chat_messages',
+    )
+    content = models.TextField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'user_id': self.sender_id,
+            'username': self.sender.username,
+            'display_name': self.sender.get_display_name(),
+            'initials': self.sender.initials(),
+            'avatar_url': self.sender.avatar_image.url if self.sender.avatar_image else '',
+            'message': self.content,
+            'created_at': self.created_at.strftime('%H:%M'),
+        }
+
+    def __str__(self):
+        return f'RoomChat({self.room_id}) {self.sender.username}: {self.content[:30]}'

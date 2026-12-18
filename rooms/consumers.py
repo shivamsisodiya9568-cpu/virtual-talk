@@ -91,17 +91,15 @@ class RoomConsumer(AsyncWebsocketConsumer):
                 },
             )
         elif action == 'walk_chat':
-            msg = (data.get('message') or '').strip()[:240]
+            msg = (data.get('message') or '').strip()[:500]
             if not msg:
                 return
+            chat_dict = await self.save_room_chat(self.room_id, self.user.id, msg)
             await self.channel_layer.group_send(
                 self.group_name,
                 {
                     'type': 'walk_chat_msg',
-                    'user_id': self.user.id,
-                    'username': self.user.username,
-                    'display_name': self.user.get_display_name(),
-                    'message': msg,
+                    'chat': chat_dict,
                 },
             )
         elif action == 'toggle_silent':
@@ -187,12 +185,17 @@ class RoomConsumer(AsyncWebsocketConsumer):
         }))
 
     async def walk_chat_msg(self, event):
+        chat = event['chat']
         await self.send(text_data=json.dumps({
             'event': 'walk_chat',
-            'user_id': event['user_id'],
-            'username': event['username'],
-            'display_name': event['display_name'],
-            'message': event['message'],
+            'id': chat['id'],
+            'user_id': chat['user_id'],
+            'username': chat['username'],
+            'display_name': chat['display_name'],
+            'initials': chat['initials'],
+            'avatar_url': chat['avatar_url'],
+            'message': chat['message'],
+            'created_at': chat['created_at'],
         }))
 
     async def silent_toggled(self, event):
@@ -274,3 +277,13 @@ class RoomConsumer(AsyncWebsocketConsumer):
     def clear_drawing_data(self, room_id):
         from .models import VirtualRoom
         VirtualRoom.objects.filter(id=room_id).update(drawing_data=[])
+
+    @database_sync_to_async
+    def save_room_chat(self, room_id, user_id, content):
+        from accounts.models import User
+        from messaging.models import RoomChatMessage
+        from .models import VirtualRoom
+        room = VirtualRoom.objects.get(id=room_id)
+        sender = User.objects.get(id=user_id)
+        chat_msg = RoomChatMessage.objects.create(room=room, sender=sender, content=content)
+        return chat_msg.to_dict()

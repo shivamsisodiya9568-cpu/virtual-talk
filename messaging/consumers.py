@@ -35,12 +35,13 @@ class ChatConsumer(AsyncWebsocketConsumer):
         action = data.get('action')
         if action == 'send_message':
             content = (data.get('content') or '').strip()
+            reply_to_id = data.get('reply_to_id')
             if not content or len(content) > 2000:
                 return
             if not await self.can_access_conversation(self.conversation_id, self.user.id):
                 await self.close(code=4003)
                 return
-            msg_dict = await self.save_message(self.conversation_id, self.user.id, content)
+            msg_dict = await self.save_message(self.conversation_id, self.user.id, content, reply_to_id=reply_to_id)
             await self.channel_layer.group_send(
                 self.group_name,
                 {'type': 'chat_message', 'message': msg_dict},
@@ -127,13 +128,24 @@ class ChatConsumer(AsyncWebsocketConsumer):
         return Friendship.are_friends(conv.user1, conv.user2)
 
     @database_sync_to_async
-    def save_message(self, conv_id, user_id, content):
+    def save_message(self, conv_id, user_id, content, reply_to_id=None):
         from accounts.models import User
         from notifications.services import create_notification
         from .models import Conversation, Message
         conv = Conversation.objects.select_related('user1', 'user2').get(id=conv_id)
         sender = User.objects.get(id=user_id)
-        msg = Message.objects.create(conversation=conv, sender=sender, content=content)
+        reply_obj = None
+        if reply_to_id:
+            try:
+                reply_obj = Message.objects.get(id=int(reply_to_id), conversation=conv)
+            except (Message.DoesNotExist, ValueError, TypeError):
+                reply_obj = None
+        msg = Message.objects.create(
+            conversation=conv,
+            sender=sender,
+            content=content,
+            reply_to=reply_obj,
+        )
         conv.save(update_fields=['updated_at'])
         recipient = conv.other_user(sender)
         create_notification(

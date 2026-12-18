@@ -48,6 +48,8 @@ def _render_room(request, room):
         room.notes.filter(is_read_by_owner=False).update(is_read_by_owner=True)
 
     notes = room.notes.select_related('author')[:30]
+    room_chat_messages = list(room.chat_messages.select_related('sender').order_by('-created_at')[:40])
+    room_chat_messages.reverse()
     memories = room.memories.select_related('uploaded_by')[:12]
     quizzes = room.quizzes.prefetch_related('questions', 'attempts__user')[:6]
     friends = Friendship.friends_of(request.user)
@@ -59,6 +61,7 @@ def _render_room(request, room):
         'drawing_json': json.dumps(room.drawing_data or []),
         'my_avatar_json': json.dumps(request.user.get_avatar_config()),
         'notes': notes,
+        'room_chat_messages': room_chat_messages,
         'memories': memories,
         'quizzes': quizzes,
         'friends': friends,

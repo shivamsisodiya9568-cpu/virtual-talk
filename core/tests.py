@@ -1,11 +1,16 @@
 import json
 import re
+from channels.db import database_sync_to_async
+from channels.testing import WebsocketCommunicator
 from django.core import mail
-from django.test import Client, TestCase
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from accounts.models import InviteCode, User
+from config.asgi import application
 from friends.models import Block, FriendRequest, Friendship
-from messaging.models import Conversation, Message, RoomNote
+from messaging.consumers import ChatConsumer
+from messaging.models import Conversation, Message, RoomChatMessage, RoomNote
+from rooms.consumers import RoomConsumer
 
 
 class VirtualTalkCoreTests(TestCase):
@@ -153,3 +158,74 @@ class VirtualTalkCoreTests(TestCase):
         self.assertEqual(resp2.status_code, 200)
         self.u1.virtual_room.refresh_from_db()
         self.assertEqual(self.u1.virtual_room.theme, 'sunset_loft')
+
+
+class VirtualTalkWebSocketTests(TransactionTestCase):
+    async def test_chat_and_room_websocket_persistence_and_permissions(self):
+        alice = await database_sync_to_async(User.objects.create_user)(
+            username='ws_alice', password='Password123!', email='wsa@test.com'
+        )
+        bob = await database_sync_to_async(User.objects.create_user)(
+            username='ws_bob', password='Password123!', email='wsb@test.com'
+        )
+        stranger = await database_sync_to_async(User.objects.create_user)(
+            username='ws_stranger', password='Password123!', email='wss@test.com'
+        )
+        await database_sync_to_async(Friendship.make_friends)(alice, bob)
+        conv = await database_sync_to_async(Conversation.get_or_create_for_users)(alice, bob)
+
+        # Direct chat WebSocket: connect, send, persist, and mark_read
+        comm_a = WebsocketCommunicator(ChatConsumer.as_asgi(), f'/ws/chat/{conv.id}/')
+        comm_a.scope['user'] = alice
+        comm_a.scope['url_route'] = {'kwargs': {'conversation_id': str(conv.id)}}
+        connected_a, _ = await comm_a.connect()
+        self.assertTrue(connected_a)
+
+        comm_b = WebsocketCommunicator(ChatConsumer.as_asgi(), f'/ws/chat/{conv.id}/')
+        comm_b.scope['user'] = bob
+        comm_b.scope['url_route'] = {'kwargs': {'conversation_id': str(conv.id)}}
+        connected_b, _ = await comm_b.connect()
+        self.assertTrue(connected_b)
+
+        await comm_a.send_json_to({'action': 'send_message', 'content': 'Hello via WS!'})
+        recv_a = await comm_a.receive_json_from()
+        recv_b = await comm_b.receive_json_from()
+        self.assertEqual(recv_a['event'], 'message')
+        self.assertEqual(recv_b['message']['content'], 'Hello via WS!')
+
+        msg_count = await database_sync_to_async(Message.objects.filter(conversation=conv).count)()
+        self.assertEqual(msg_count, 1)
+
+        await comm_b.send_json_to({'action': 'mark_read'})
+        receipt_a = await comm_a.receive_json_from()
+        self.assertEqual(receipt_a['event'], 'read_receipt')
+
+        await comm_a.disconnect()
+        await comm_b.disconnect()
+
+        # Room WebSocket: stranger rejected, friend persists RoomChatMessage
+        bob_room_id = await database_sync_to_async(lambda: bob.virtual_room.id)()
+        comm_stranger = WebsocketCommunicator(RoomConsumer.as_asgi(), f'/ws/room/{bob_room_id}/')
+        comm_stranger.scope['user'] = stranger
+        comm_stranger.scope['url_route'] = {'kwargs': {'room_id': str(bob_room_id)}}
+        connected_s, code_s = await comm_stranger.connect()
+        self.assertFalse(connected_s)
+        self.assertEqual(code_s, 4003)
+
+        comm_room = WebsocketCommunicator(RoomConsumer.as_asgi(), f'/ws/room/{bob_room_id}/')
+        comm_room.scope['user'] = alice
+        comm_room.scope['url_route'] = {'kwargs': {'room_id': str(bob_room_id)}}
+        connected_r, _ = await comm_room.connect()
+        self.assertTrue(connected_r)
+        _ = await comm_room.receive_json_from()  # room_state
+        _ = await comm_room.receive_json_from()  # occupant_joined
+
+        await comm_room.send_json_to({'action': 'walk_chat', 'message': 'Saved room chat!'})
+        room_msg = await comm_room.receive_json_from()
+        self.assertEqual(room_msg['event'], 'walk_chat')
+        self.assertEqual(room_msg['message'], 'Saved room chat!')
+        saved_count = await database_sync_to_async(
+            RoomChatMessage.objects.filter(room_id=bob_room_id).count
+        )()
+        self.assertEqual(saved_count, 1)
+        await comm_room.disconnect()

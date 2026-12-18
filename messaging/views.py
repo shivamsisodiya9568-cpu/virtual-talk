@@ -68,24 +68,56 @@ def inbox_view(request, username=None):
 @login_required
 @require_POST
 def send_message_http_view(request, username):
-    """HTTP fallback for sending a message (in addition to WebSocket)."""
+    """HTTP/AJAX endpoint for sending a message (supports text, replies, and image attachments)."""
     target = get_object_or_404(User, username=username)
     if not Friendship.are_friends(request.user, target) or Block.is_blocked_either_way(request.user, target):
         return JsonResponse({'ok': False, 'error': 'Friends only'}, status=403)
     content = request.POST.get('content', '').strip()
-    if not content:
+    image = request.FILES.get('image')
+    reply_to_id = request.POST.get('reply_to_id')
+    if not content and not image:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'ok': False, 'error': 'Empty message'}, status=400)
         return redirect('messaging:chat', username=username)
     conv = Conversation.get_or_create_for_users(request.user, target)
-    Message.objects.create(conversation=conv, sender=request.user, content=content[:2000])
+    reply_obj = None
+    if reply_to_id:
+        try:
+            reply_obj = Message.objects.get(id=int(reply_to_id), conversation=conv)
+        except (Message.DoesNotExist, ValueError, TypeError):
+            reply_obj = None
+    msg = Message.objects.create(
+        conversation=conv,
+        sender=request.user,
+        content=content[:2000],
+        image=image,
+        reply_to=reply_obj,
+    )
     conv.save(update_fields=['updated_at'])
+    msg_dict = msg.to_dict()
+
+    from asgiref.sync import async_to_sync
+    from channels.layers import get_channel_layer
+    channel_layer = get_channel_layer()
+    if channel_layer:
+        try:
+            async_to_sync(channel_layer.group_send)(
+                f'chat_{conv.id}',
+                {'type': 'chat_message', 'message': msg_dict},
+            )
+        except Exception:
+            pass
+
     create_notification(
         recipient=target,
         actor=request.user,
         notif_type='new_message',
         title=f'New message from {request.user.get_display_name()}',
-        body=content[:120],
+        body=(content or 'Sent an image')[:120],
         link=f'/messages/{request.user.username}/',
     )
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': True, 'message': msg_dict})
     return redirect('messaging:chat', username=username)
 
 
