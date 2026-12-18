@@ -2,8 +2,14 @@
 {% load static %}
 {% block title %}{{ room.title }} — Virtual Talk{% endblock %}
 {% block extra_head %}
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 {% endblock %}
 {% block content %}
 <div class="vt-topbar">
@@ -42,7 +48,8 @@
         <div class="vt-overlay-chip" id="proximity-chip">Click floor or use WASD to walk</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
           <button type="button" id="follow-cam-btn" class="vt-overlay-chip" style="cursor:pointer;" onclick="toggleFollowCam()">🎥 Follow: Off</button>
-          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="setAvatarAnim('sit')">🪑 Sit</button>
+          <button type="button" id="quality-btn" class="vt-overlay-chip" style="cursor:pointer;" onclick="toggleQuality()">⚡ Quality: Auto</button>
+          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sitOnSofa()">🛋️ Sit on Sofa</button>
           <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="setAvatarAnim('dance')">💃 Dance</button>
           <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sendEmote('👋', 'wave')">👋 Wave</button>
           <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sendEmote('❤️', 'heart')">❤️</button>
@@ -226,24 +233,30 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'js/vt_3d.js' %}"></script>
-<script>
+<script type="module">
+  import { initRoomScene } from "{% static 'js/vt_3d.js' %}";
   const ROOM_ID = {{ room.id }};
   const MY_USER_ID = {{ user.id }};
   const INITIAL_FURNITURE = {{ furniture_json|safe }};
   const INITIAL_STROKES = {{ drawing_json|safe }};
 
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const roomWs = new WebSocket(`${proto}//${location.host}/ws/room/${ROOM_ID}/`);
+  let roomWs = null;
+  let roomRetryDelay = 1200;
 
-  const room3d = VT3D.initRoomScene({
+  const room3d = initRoomScene({
     containerId: 'vt-room-canvas',
     theme: '{{ room.theme }}',
     furniture: INITIAL_FURNITURE,
     myUserId: MY_USER_ID,
     onMove(x, z, rotY) {
-      if (roomWs.readyState === WebSocket.OPEN) {
+      if (roomWs && roomWs.readyState === WebSocket.OPEN) {
         roomWs.send(JSON.stringify({ action: 'move', x, z, rotY }));
+      }
+    },
+    onAnimChange(anim) {
+      if (roomWs && roomWs.readyState === WebSocket.OPEN) {
+        roomWs.send(JSON.stringify({ action: 'set_anim', anim }));
       }
     },
     onProximityChange(names) {
@@ -306,72 +319,91 @@
     }
   });
 
-  // Room WebSocket handlers
-  roomWs.onmessage = function (e) {
-    const data = JSON.parse(e.data);
-    if (data.event === 'room_state') {
-      data.occupants.forEach(occ => room3d.upsertOccupant(occ));
-    } else if (data.event === 'occupant_joined') {
-      room3d.upsertOccupant(data.occupant);
-    } else if (data.event === 'occupant_left') {
-      room3d.removeOccupant(data.user_id);
-    } else if (data.event === 'avatar_moved') {
-      if (data.user_id !== MY_USER_ID) {
-        room3d.moveOccupant(data.user_id, data.x, data.z);
+  function connectRoomWs() {
+    roomWs = new WebSocket(`${proto}//${location.host}/ws/room/${ROOM_ID}/`);
+    roomWs.onopen = function () { roomRetryDelay = 1200; };
+    roomWs.onmessage = function (e) {
+      const data = JSON.parse(e.data);
+      if (data.event === 'room_state') {
+        data.occupants.forEach(occ => room3d.upsertOccupant(occ));
+      } else if (data.event === 'occupant_joined') {
+        room3d.upsertOccupant(data.occupant);
+      } else if (data.event === 'occupant_left') {
+        room3d.removeOccupant(data.user_id);
+      } else if (data.event === 'avatar_moved') {
+        if (data.user_id !== MY_USER_ID) {
+          room3d.moveOccupant(data.user_id, data.x, data.z);
+        }
+      } else if (data.event === 'walk_chat') {
+        room3d.showChatBubble(data.user_id, data.message);
+        const feed = document.getElementById('room-chat-feed');
+        if (data.id && feed.querySelector(`[data-room-chat-id="${data.id}"]`)) return;
+        const empty = document.getElementById('room-chat-empty');
+        if (empty) empty.remove();
+        const row = document.createElement('div');
+        if (data.id) row.dataset.roomChatId = data.id;
+        row.style.cssText = 'display:flex; align-items:flex-start; gap:8px;';
+        const av = document.createElement('div');
+        av.className = 'vt-avatar vt-avatar-sm';
+        av.style.cssText = 'width:26px; height:26px; font-size:10px;';
+        if (data.avatar_url) {
+          const img = document.createElement('img');
+          img.src = data.avatar_url;
+          img.alt = data.display_name;
+          av.appendChild(img);
+        } else {
+          av.textContent = data.initials || '?';
+        }
+        const box = document.createElement('div');
+        box.style.cssText = 'min-width:0; flex:1; background:rgba(255,255,255,0.04); padding:6px 10px; border-radius:10px;';
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'display:flex; justify-content:space-between; gap:8px; font-size:11px;';
+        const nm = document.createElement('strong');
+        nm.textContent = data.display_name;
+        const tm = document.createElement('span');
+        tm.style.color = 'var(--vt-muted)';
+        tm.textContent = data.created_at || '';
+        hdr.appendChild(nm);
+        hdr.appendChild(tm);
+        const txt = document.createElement('div');
+        txt.style.cssText = 'white-space:pre-wrap; overflow-wrap:anywhere;';
+        txt.textContent = data.message;
+        box.appendChild(hdr);
+        box.appendChild(txt);
+        row.appendChild(av);
+        row.appendChild(box);
+        feed.appendChild(row);
+        feed.scrollTop = feed.scrollHeight;
+      } else if (data.event === 'emote') {
+        room3d.showChatBubble(data.user_id, data.emoji);
+        if (data.anim) room3d.playAvatarAnim(data.user_id, data.anim);
+      } else if (data.event === 'anim') {
+        room3d.playAvatarAnim(data.user_id, data.anim);
+      } else if (data.event === 'draw_stroke') {
+        drawStroke(data.stroke);
+      } else if (data.event === 'clear_drawing') {
+        ctx.clearRect(0, 0, board.width, board.height);
+      } else if (data.event === 'access_revoked') {
+        alert('Room access was revoked.');
+        window.location.href = '{% url "core:dashboard" %}';
       }
-    } else if (data.event === 'walk_chat') {
-      room3d.showChatBubble(data.user_id, data.message);
-      const feed = document.getElementById('room-chat-feed');
-      if (data.id && feed.querySelector(`[data-room-chat-id="${data.id}"]`)) return;
-      const empty = document.getElementById('room-chat-empty');
-      if (empty) empty.remove();
-      const row = document.createElement('div');
-      if (data.id) row.dataset.roomChatId = data.id;
-      row.style.cssText = 'display:flex; align-items:flex-start; gap:8px;';
-      const av = document.createElement('div');
-      av.className = 'vt-avatar vt-avatar-sm';
-      av.style.cssText = 'width:26px; height:26px; font-size:10px;';
-      if (data.avatar_url) {
-        const img = document.createElement('img');
-        img.src = data.avatar_url;
-        img.alt = data.display_name;
-        av.appendChild(img);
-      } else {
-        av.textContent = data.initials || '?';
-      }
-      const box = document.createElement('div');
-      box.style.cssText = 'min-width:0; flex:1; background:rgba(255,255,255,0.04); padding:6px 10px; border-radius:10px;';
-      const hdr = document.createElement('div');
-      hdr.style.cssText = 'display:flex; justify-content:space-between; gap:8px; font-size:11px;';
-      const nm = document.createElement('strong');
-      nm.textContent = data.display_name;
-      const tm = document.createElement('span');
-      tm.style.color = 'var(--vt-muted)';
-      tm.textContent = data.created_at || '';
-      hdr.appendChild(nm);
-      hdr.appendChild(tm);
-      const txt = document.createElement('div');
-      txt.style.cssText = 'white-space:pre-wrap; overflow-wrap:anywhere;';
-      txt.textContent = data.message;
-      box.appendChild(hdr);
-      box.appendChild(txt);
-      row.appendChild(av);
-      row.appendChild(box);
-      feed.appendChild(row);
-      feed.scrollTop = feed.scrollHeight;
-    } else if (data.event === 'emote') {
-      room3d.showChatBubble(data.user_id, data.emoji);
-      if (data.anim) room3d.playAvatarAnim(data.user_id, data.anim);
-    } else if (data.event === 'anim') {
-      room3d.playAvatarAnim(data.user_id, data.anim);
-    } else if (data.event === 'draw_stroke') {
-      drawStroke(data.stroke);
-    } else if (data.event === 'clear_drawing') {
-      ctx.clearRect(0, 0, board.width, board.height);
-    } else if (data.event === 'access_revoked') {
-      alert('Room access was revoked.');
-      window.location.href = '{% url "core:dashboard" %}';
-    }
+    };
+    roomWs.onclose = function (e) {
+      if (e.code === 4003) return;
+      setTimeout(connectRoomWs, Math.min(roomRetryDelay, 12000));
+      roomRetryDelay *= 1.5;
+    };
+  }
+  connectRoomWs();
+
+  let isHighQuality = window.innerWidth >= 768;
+  window.toggleQuality = function () {
+    isHighQuality = !isHighQuality;
+    room3d.setQualityTier(isHighQuality);
+    document.getElementById('quality-btn').textContent = isHighQuality ? '⚡ Quality: High' : '⚡ Quality: Perf';
+  };
+  window.sitOnSofa = function () {
+    room3d.sitOnNearestSofa();
   };
 
   document.getElementById('walk-chat-form').addEventListener('submit', (e) => {
@@ -395,28 +427,28 @@
   });
 
   let isFollowing = false;
-  function toggleFollowCam() {
+  window.toggleFollowCam = function () {
     isFollowing = !isFollowing;
     room3d.setFollowCamera(isFollowing);
     document.getElementById('follow-cam-btn').textContent = isFollowing ? '🎥 Follow: On' : '🎥 Follow: Off';
-  }
+  };
 
-  function setAvatarAnim(anim) {
+  window.setAvatarAnim = function (anim) {
     room3d.playAvatarAnim(MY_USER_ID, anim);
-    if (roomWs.readyState === WebSocket.OPEN) {
+    if (roomWs && roomWs.readyState === WebSocket.OPEN) {
       roomWs.send(JSON.stringify({ action: 'set_anim', anim }));
     }
-  }
+  };
 
-  function sendEmote(emoji, anim = '') {
+  window.sendEmote = function (emoji, anim = '') {
     if (anim) room3d.playAvatarAnim(MY_USER_ID, anim);
-    if (roomWs.readyState === WebSocket.OPEN) {
+    if (roomWs && roomWs.readyState === WebSocket.OPEN) {
       roomWs.send(JSON.stringify({ action: 'emote', emoji, anim }));
     }
-  }
+  };
 
-  function addDecor(type, color) { room3d.addFurnitureItem(type, color); }
-  function removeDecor() { room3d.removeLastFurniture(); }
+  window.addDecor = function (type, color) { room3d.addFurnitureItem(type, color); };
+  window.removeDecor = function () { room3d.removeLastFurniture(); };
 
   const saveRoomBtn = document.getElementById('save-room-btn');
   if (saveRoomBtn) {

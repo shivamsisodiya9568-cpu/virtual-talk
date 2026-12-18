@@ -2,8 +2,14 @@
 {% load static %}
 {% block title %}Avatar Studio — Virtual Talk{% endblock %}
 {% block extra_head %}
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 {% endblock %}
 {% block content %}
 <div class="vt-topbar">
@@ -82,11 +88,11 @@
 </div>
 {% endblock %}
 {% block extra_scripts %}
-<script src="{% static 'js/vt_3d.js' %}"></script>
-<script>
+<script type="module">
+  import { initAvatarPreview } from "{% static 'js/vt_3d.js' %}";
   const PRESETS = {{ presets|safe }};
   let currentCfg = {{ avatar_config|safe }};
-  const preview = VT3D.initAvatarPreview('avatar-preview-canvas', currentCfg);
+  const preview = initAvatarPreview('avatar-preview-canvas', currentCfg);
 
   function syncControls() {
     document.getElementById('cfg-skin').value = currentCfg.skin_tone || '#F1C27D';
