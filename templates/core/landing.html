@@ -1,55 +1,81 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block title %}Virtual Talk — Beyond Chat. Into a World.{% endblock %}
 {% block public_content %}
 <div style="min-height:100vh; display:flex; flex-direction:column;">
-  <header style="max-width:1220px; width:100%; margin:0 auto; padding:26px 24px; display:flex; align-items:center; justify-content:space-between;">
-    <div style="display:flex; align-items:center; gap:12px;">
+  <header style="max-width:1280px; width:100%; margin:0 auto; padding:24px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+    <a href="{% url 'core:landing' %}" style="display:flex; align-items:center; gap:12px;">
       <div class="vt-logo-mark">VT</div>
       <div>
         <span class="vt-logo-text">Virtual Talk</span>
         <span class="vt-logo-sub">Beyond Chat. Into a World.</span>
       </div>
-    </div>
-    <div style="display:flex; gap:10px;">
+    </a>
+    <nav style="display:flex; gap:10px; align-items:center;">
       <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-ghost">Log in</a>
       <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Create Account</a>
-    </div>
+    </nav>
   </header>
 
-  <section style="max-width:1220px; width:100%; margin:28px auto 70px; padding:0 24px; display:grid; grid-template-columns:1.15fr 1fr; gap:44px; align-items:center;">
+  <section class="vt-hero-wrap">
     <div>
-      <span class="vt-pill vt-pill-warm" style="margin-bottom:16px;">✨ 3D Social Communication</span>
-      <h1 style="font-size:52px; line-height:1.08; margin-bottom:18px; font-weight:800;">
-        Beyond Chat.<br><span class="vt-gradient-text">Into a World.</span>
+      <span class="vt-pill vt-pill-warm" style="margin-bottom:18px;">✨ Next-Gen 3D Social Communication</span>
+      <h1 style="font-size:clamp(38px, 5vw, 58px); line-height:1.06; margin-bottom:18px; font-weight:800;">
+        Beyond Chat.<br><span class="vt-gradient-text">Into a Living World.</span>
       </h1>
-      <p style="font-size:17px; color:var(--vt-muted); margin-bottom:28px; max-width:540px;">
-        Step into cinematic, atmospheric 3D rooms with your closest friends. Customize expressive avatars, share live canvases, and talk in real time.
+      <p style="font-size:17px; color:var(--vt-muted); margin-bottom:30px; max-width:540px;">
+        Connect in atmospheric 3D lounges with realistic human avatars, persistent private conversations, live room chat, and shared social experiences.
       </p>
-      <div style="display:flex; gap:14px; flex-wrap:wrap;">
+      <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:28px;">
         <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Get Started Free</a>
-        <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-secondary">Sign In</a>
+        <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-secondary">Sign In to Your Space</a>
       </div>
-      <div class="vt-card" style="margin-top:28px; max-width:500px; padding:16px 20px;">
-        <div style="font-weight:700; font-size:13px; margin-bottom:6px; color:#D9CEFF;">🚀 Demo Access Ready</div>
-        <div style="font-size:13px; color:var(--vt-muted);">
-          Invite Code: <code>VT-WELCOME-2026</code> &bull; Demo login: <code>aria</code> / <code>VirtualTalk123!</code>
+
+      <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; max-width:540px;">
+        <div class="vt-card-soft" style="padding:12px 14px;">
+          <div style="font-weight:700; font-size:14px;">3D Lounges</div>
+          <div style="font-size:12px; color:var(--vt-muted);">Private friend spaces</div>
+        </div>
+        <div class="vt-card-soft" style="padding:12px 14px;">
+          <div style="font-weight:700; font-size:14px;">Real-Time Chat</div>
+          <div style="font-size:12px; color:var(--vt-muted);">Persistent &amp; synced</div>
+        </div>
+        <div class="vt-card-soft" style="padding:12px 14px;">
+          <div style="font-weight:700; font-size:14px;">Human Avatars</div>
+          <div style="font-size:12px; color:var(--vt-muted);">Expressive &amp; animated</div>
         </div>
       </div>
     </div>
 
-    <div style="display:grid; gap:16px;">
+    <div class="vt-hero-3d-stage" id="vt-landing-3d" aria-label="Interactive 3D Virtual Talk Typography">
+      <div class="vt-hero-3d-badge">
+        <span class="vt-pill">Move cursor to orbit light &amp; depth</span>
+        <span class="vt-pill vt-pill-warm">WebGL 3D</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="max-width:1280px; width:100%; margin:0 auto 72px; padding:0 24px;">
+    <div class="vt-grid vt-grid-3">
       <div class="vt-card vt-card-interactive">
-        <h3 style="font-size:17px;">🌌 Cinematic 3D Spaces</h3>
-        <p style="margin:0; font-size:13px; color:var(--vt-muted);">Twilight panoramic windows, ambient purple-warm lighting, procedural hardwood floors, and private friend-only access.</p>
+        <div class="vt-pill" style="margin-bottom:12px;">01 &bull; Spatial Presence</div>
+        <h3 style="font-size:18px;">Cinematic 3D Social Rooms</h3>
+        <p style="margin:0; font-size:14px; color:var(--vt-muted);">Invite friends into your personal 3D lounge with dynamic lighting, interactive seating, and instant friend-only permissions.</p>
       </div>
       <div class="vt-card vt-card-interactive">
-        <h3 style="font-size:17px;">💬 Real-Time &amp; Persistent Chat</h3>
-        <p style="margin:0; font-size:13px; color:var(--vt-muted);">Live WebSocket messaging, emoji reactions, read receipts, typing indicators, and offline room guestbook notes.</p>
+        <div class="vt-pill" style="margin-bottom:12px;">02 &bull; Reliable Messaging</div>
+        <h3 style="font-size:18px;">Persistent Direct &amp; Room Chat</h3>
+        <p style="margin:0; font-size:14px; color:var(--vt-muted);">Every message, emoji reaction, read receipt, and offline room note is saved securely in the database and synced via WebSockets.</p>
       </div>
       <div class="vt-card vt-card-interactive">
-        <h3 style="font-size:17px;">🎨 Shared Drawing &amp; Group Quizzes</h3>
-        <p style="margin:0; font-size:13px; color:var(--vt-muted);">Sketch together on a live room canvas, unlock secret rooms, and celebrate friendship memories.</p>
+        <div class="vt-pill" style="margin-bottom:12px;">03 &bull; Shared Moments</div>
+        <h3 style="font-size:18px;">Draw, Play &amp; Celebrate</h3>
+        <p style="margin:0; font-size:14px; color:var(--vt-muted);">Sketch together on a live shared canvas, host group quizzes, unlock secret rooms, and celebrate friend birthdays.</p>
       </div>
     </div>
   </section>
 </div>
+{% endblock %}
+{% block extra_scripts %}
+<script type="module" src="{% static 'js/vt_landing_3d.js' %}"></script>
 {% endblock %}
