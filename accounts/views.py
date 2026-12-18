@@ -4,8 +4,9 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-from .forms import InviteSignupForm, LoginForm, ProfileEditForm
+from .forms import LoginForm, ProfileEditForm, PublicSignupForm
 from .models import DEFAULT_AVATAR_CONFIG, InviteCode, User
 
 
@@ -56,22 +57,28 @@ AVATAR_PRESETS = {
 def signup_view(request):
     if request.user.is_authenticated:
         return redirect('core:dashboard')
-    initial_code = request.GET.get('code', '').strip().upper()
+    optional_code = request.GET.get('code', '').strip().upper()
     if request.method == 'POST':
-        form = InviteSignupForm(request.POST)
+        form = PublicSignupForm(request.POST)
         if form.is_valid():
-            invite = form._invite_obj
             user = form.save(commit=False)
-            user.invited_by = invite.created_by
+            invite = None
+            if optional_code:
+                invite = InviteCode.objects.filter(code=optional_code).first()
+                if invite and invite.is_valid():
+                    user.invited_by = invite.created_by
+                else:
+                    invite = None
             user.is_online = True
             user.avatar_config = dict(DEFAULT_AVATAR_CONFIG)
             user.save()
-            invite.consume(user)
+            if invite:
+                invite.consume(user)
             login(request, user)
             messages.success(request, f'Welcome to Virtual Talk, {user.get_display_name()}!')
             return redirect('core:dashboard')
     else:
-        form = InviteSignupForm(initial={'invite_code': initial_code} if initial_code else None)
+        form = PublicSignupForm()
     return render(request, 'accounts/signup.html', {'form': form})
 
 
@@ -85,8 +92,10 @@ def login_view(request):
             user.is_online = True
             user.save(update_fields=['is_online', 'last_seen'])
             login(request, user)
-            next_url = request.GET.get('next') or 'core:dashboard'
-            return redirect(next_url)
+            next_url = request.GET.get('next', '')
+            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                return redirect(next_url)
+            return redirect('core:dashboard')
     else:
         form = LoginForm()
     return render(request, 'accounts/login.html', {'form': form})

@@ -1,4 +1,6 @@
 import json
+import re
+from django.core import mail
 from django.test import Client, TestCase
 from django.urls import reverse
 from accounts.models import InviteCode, User
@@ -13,33 +15,70 @@ class VirtualTalkCoreTests(TestCase):
         self.u2 = User.objects.create_user(username='bob', password='Password123!', email='b@test.com')
         self.u3 = User.objects.create_user(username='charlie', password='Password123!', email='c@test.com')
 
-    def test_invite_only_signup(self):
+    def test_public_signup_without_invite_and_optional_invite_preservation(self):
         client = Client()
-        # Invalid invite fails
+        # Public signup succeeds without any invite code
         resp = client.post(reverse('accounts:signup'), {
             'username': 'newuser',
             'display_name': 'New User',
             'email': 'new@test.com',
-            'invite_code': 'INVALID-CODE',
-            'password1': 'StrongPass123!',
-            'password2': 'StrongPass123!',
-        })
-        self.assertEqual(resp.status_code, 200)
-        self.assertFalse(User.objects.filter(username='newuser').exists())
-
-        # Valid invite succeeds and creates personal room
-        resp = client.post(reverse('accounts:signup'), {
-            'username': 'newuser',
-            'display_name': 'New User',
-            'email': 'new@test.com',
-            'invite_code': 'VT-TEST-0001',
             'password1': 'StrongPass123!',
             'password2': 'StrongPass123!',
         })
         self.assertEqual(resp.status_code, 302)
         new_user = User.objects.get(username='newuser')
         self.assertTrue(hasattr(new_user, 'virtual_room'))
-        self.assertEqual(InviteCode.objects.filter(created_by=new_user).count(), 3)
+        self.assertIsNone(new_user.invited_by)
+
+        # Optional ?code= still preserves invited_by when provided
+        client2 = Client()
+        self.invite.created_by = self.u1
+        self.invite.save()
+        resp2 = client2.post(f"{reverse('accounts:signup')}?code=VT-TEST-0001", {
+            'username': 'invitedfriend',
+            'display_name': 'Invited Friend',
+            'email': 'inv@test.com',
+            'password1': 'StrongPass123!',
+            'password2': 'StrongPass123!',
+        })
+        self.assertEqual(resp2.status_code, 302)
+        inv_user = User.objects.get(username='invitedfriend')
+        self.assertEqual(inv_user.invited_by, self.u1)
+
+    def test_login_logout_and_password_reset_flow(self):
+        client = Client()
+        # Login & session online status
+        resp = client.post(reverse('accounts:login'), {'username': 'alice', 'password': 'Password123!'})
+        self.assertEqual(resp.status_code, 302)
+        self.u1.refresh_from_db()
+        self.assertTrue(self.u1.is_online)
+
+        # Logout clears online status
+        client.get(reverse('accounts:logout'))
+        self.u1.refresh_from_db()
+        self.assertFalse(self.u1.is_online)
+
+        # Password reset request sends email with valid token link
+        resp_reset = client.post(reverse('accounts:password_reset'), {'email': 'a@test.com'})
+        self.assertEqual(resp_reset.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        match = re.search(r'/accounts/password-reset/([^/]+)/([^/]+)/', body)
+        self.assertIsNotNone(match)
+        uidb64, token = match.group(1), match.group(2)
+
+        # Follow confirm link (redirects to /set-password/) and set new password
+        confirm_url = reverse('accounts:password_reset_confirm', args=[uidb64, token])
+        resp_get = client.get(confirm_url, follow=True)
+        self.assertEqual(resp_get.status_code, 200)
+        resp_post = client.post(resp_get.request['PATH_INFO'], {
+            'new_password1': 'NewStrongPass456!',
+            'new_password2': 'NewStrongPass456!',
+        })
+        self.assertEqual(resp_post.status_code, 302)
+
+        # Login succeeds with the new password
+        self.assertTrue(client.login(username='alice', password='NewStrongPass456!'))
 
     def test_friend_request_and_room_access_lifecycle(self):
         c_alice = Client()

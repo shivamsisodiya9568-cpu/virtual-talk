@@ -4,17 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from .models import InviteCode, User
 
 
-class InviteSignupForm(UserCreationForm):
-    invite_code = forms.CharField(
-        max_length=24,
-        required=True,
-        help_text='Virtual Talk is invite-only. Enter your invite code.',
-        widget=forms.TextInput(attrs={
-            'placeholder': 'VT-XXXXXX-XXXX',
-            'autocomplete': 'off',
-            'class': 'vt-input',
-        }),
-    )
+class PublicSignupForm(UserCreationForm):
     display_name = forms.CharField(
         max_length=60,
         required=False,
@@ -54,8 +44,24 @@ class InviteSignupForm(UserCreationForm):
             raise forms.ValidationError('That username is already taken.')
         return username
 
+
+class InviteSignupForm(PublicSignupForm):
+    """Legacy invite-optional signup form preserved for backwards compatibility."""
+    invite_code = forms.CharField(
+        max_length=24,
+        required=False,
+        widget=forms.TextInput(attrs={
+            'placeholder': 'VT-XXXXXX-XXXX (optional)',
+            'autocomplete': 'off',
+            'class': 'vt-input',
+        }),
+    )
+
     def clean_invite_code(self):
-        raw = self.cleaned_data['invite_code'].strip().upper()
+        raw = self.cleaned_data.get('invite_code', '').strip().upper()
+        if not raw:
+            self._invite_obj = None
+            return ''
         try:
             invite = InviteCode.objects.get(code=raw)
         except InviteCode.DoesNotExist:

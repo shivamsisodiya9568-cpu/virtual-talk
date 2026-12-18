@@ -22,14 +22,17 @@
         {{ form.username }}
       </div>
       <div class="vt-form-group">
-        <label class="vt-label">Password</label>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <label class="vt-label" style="margin-bottom:6px;">Password</label>
+          <a href="{% url 'accounts:password_reset' %}" style="font-size:12px; margin-bottom:6px;">Forgot password?</a>
+        </div>
         {{ form.password }}
       </div>
       <button type="submit" class="vt-btn vt-btn-primary" style="width:100%; margin-top:4px;">Log In</button>
     </form>
 
     <p style="margin:20px 0 0; font-size:13px; color:var(--vt-muted); text-align:center;">
-      Have an invite code? <a href="{% url 'accounts:signup' %}">Create an account</a>
+      New to Virtual Talk? <a href="{% url 'accounts:signup' %}">Create an account</a>
     </p>
   </div>
 </div>
