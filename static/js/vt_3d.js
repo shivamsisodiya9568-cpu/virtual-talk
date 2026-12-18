@@ -462,20 +462,30 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
     if (currentAnim === 'wave' || currentAnim === 'heart') playAnim('idle');
   });
 
-  // Load realistic GLB human character model
+  // Load realistic GLB human character model (no robot/mannequin models)
   const GLB_MODEL_MAP = {
-    michelle: '/static/models/human_michelle.glb',
-    soldier: '/static/models/human_soldier.glb',
-    xbot: '/static/models/human_xbot.glb',
+    michelle: { url: '/static/models/human_michelle.glb', yawOffset: 0 },
+    soldier: { url: '/static/models/human_soldier.glb', yawOffset: Math.PI },
   };
   const modelKey = config.glb_model || (config.gender === 'male' ? 'soldier' : 'michelle');
-  const glbUrl = config.glb_url || GLB_MODEL_MAP[modelKey] || GLB_MODEL_MAP.michelle;
+  const modelSpec = GLB_MODEL_MAP[modelKey] || GLB_MODEL_MAP.michelle;
+  const glbUrl = config.glb_url || modelSpec.url;
+  const yawOffset = config.glb_url ? 0 : modelSpec.yawOffset;
   ring.material.color.setHex(outfitColor);
 
   let glbModelRef = null;
-  let hasEmbeddedIdle = false;
   let hasEmbeddedWalk = false;
   let glbElapsed = Math.random() * 10;
+  const restQuats = {};
+  let restHipsY = 0;
+
+  function findBone(model, shortName) {
+    return (
+      model.getObjectByName(`mixamorig:${shortName}`) ||
+      model.getObjectByName(`mixamorig${shortName}`) ||
+      model.getObjectByName(shortName)
+    );
+  }
 
   if (glbUrl) {
     gltfLoader.load(
@@ -489,11 +499,20 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
             obj.receiveShadow = true;
           }
         });
-        const box = new THREE.Box3().setFromObject(model);
-        const h = box.max.y - box.min.y || 1;
+
+        // Fix root forward orientation (e.g. Soldier faces -Z -> rotate PI to face +Z)
+        model.rotation.y = yawOffset;
+        model.updateMatrixWorld(true);
+
+        const rawBox = new THREE.Box3().setFromObject(model);
+        const h = rawBox.max.y - rawBox.min.y || 1;
         const scale = 1.72 / h;
         model.scale.setScalar(scale);
-        model.position.y = -box.min.y * scale;
+        model.updateMatrixWorld(true);
+
+        // Align feet flush with floor y = 0
+        const scaledBox = new THREE.Box3().setFromObject(model);
+        model.position.y = -scaledBox.min.y;
 
         root.remove(rigGroup);
         root.add(model);
@@ -504,14 +523,30 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
         const pickClip = (keywords) =>
           clips.find((c) => keywords.some((k) => c.name.toLowerCase().includes(k)));
 
-        // Strictly avoid picking dance/samba clips as idle or walk
+        // Strictly avoid picking dance/samba/tpose clips as idle or walk
         const idleClip = pickClip(['idle', 'stand']);
         const walkClip = pickClip(['walk', 'run']);
         const sitClip = pickClip(['sit']);
-        const waveClip = pickClip(['wave', 'hello', 'greet', 'agree']);
+        const waveClip = pickClip(['wave', 'hello', 'greet']);
         const danceClip = pickClip(['dance', 'samba']);
+        const tposeClip = pickClip(['tpose']);
 
-        hasEmbeddedIdle = Boolean(idleClip);
+        // If model has a TPose clip (e.g. Michelle), sample it once to capture clean rest quaternions
+        if (tposeClip && !idleClip) {
+          const tAct = mixer.clipAction(tposeClip);
+          tAct.play();
+          mixer.update(0);
+          tAct.stop();
+        }
+
+        ['Hips', 'Spine', 'Spine1', 'Head', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'].forEach((bn) => {
+          const b = findBone(model, bn);
+          if (b) {
+            restQuats[bn] = b.quaternion.clone();
+            if (bn === 'Hips') restHipsY = b.position.y;
+          }
+        });
+
         hasEmbeddedWalk = Boolean(walkClip);
 
         if (idleClip) actions.idle = mixer.clipAction(idleClip);
@@ -538,47 +573,66 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
     );
   }
 
+  const _tmpEuler = new THREE.Euler();
+  const _tmpQuat = new THREE.Quaternion();
+  function setBoneOffset(shortName, rx, ry, rz) {
+    const b = findBone(glbModelRef, shortName);
+    const rq = restQuats[shortName];
+    if (!b || !rq) return;
+    _tmpEuler.set(rx, ry, rz);
+    _tmpQuat.setFromEuler(_tmpEuler);
+    b.quaternion.copy(rq).multiply(_tmpQuat);
+  }
+
   function applyNaturalGlbPose(dt) {
     glbElapsed += dt;
     if (!glbModelRef) return;
-    // When GLB is playing an embedded clip (e.g. idle, walk, dance), let mixer drive bones
     const activeClipRunning = actions[currentAnim] && actions[currentAnim].isRunning();
     if (activeClipRunning) return;
 
-    // Natural standing / walking / sitting / waving pose for GLBs lacking a specific clip (e.g., Michelle)
-    const lArm = glbModelRef.getObjectByName('mixamorigLeftArm');
-    const rArm = glbModelRef.getObjectByName('mixamorigRightArm');
-    const lUpLeg = glbModelRef.getObjectByName('mixamorigLeftUpLeg');
-    const rUpLeg = glbModelRef.getObjectByName('mixamorigRightUpLeg');
-    const spineB = glbModelRef.getObjectByName('mixamorigSpine1') || glbModelRef.getObjectByName('mixamorigSpine');
-    const headB = glbModelRef.getObjectByName('mixamorigHead');
+    const hipsB = findBone(glbModelRef, 'Hips');
 
     if (currentAnim === 'walk' && !hasEmbeddedWalk) {
-      const s = Math.sin(glbElapsed * 7.5);
-      if (lArm) lArm.rotation.set(s * 0.45, 0, 1.25);
-      if (rArm) rArm.rotation.set(-s * 0.45, 0, -1.25);
-      if (lUpLeg) lUpLeg.rotation.set(-s * 0.42, 0, 0);
-      if (rUpLeg) rUpLeg.rotation.set(s * 0.42, 0, 0);
+      const s = Math.sin(glbElapsed * 7.2);
+      setBoneOffset('LeftArm', s * 0.38, 0, 1.18);
+      setBoneOffset('RightArm', -s * 0.38, 0, -1.18);
+      setBoneOffset('LeftUpLeg', -s * 0.42, 0, 0);
+      setBoneOffset('RightUpLeg', s * 0.42, 0, 0);
+      setBoneOffset('LeftLeg', Math.max(0, s * 0.48), 0, 0);
+      setBoneOffset('RightLeg', Math.max(0, -s * 0.48), 0, 0);
+      setBoneOffset('Spine1', 0.04, 0, 0);
+      setBoneOffset('Head', 0, 0, 0);
+      if (hipsB) hipsB.position.y = restHipsY + Math.abs(Math.cos(glbElapsed * 7.2)) * 2.5;
     } else if (currentAnim === 'sit') {
-      if (lArm) lArm.rotation.set(-0.35, 0, 1.2);
-      if (rArm) rArm.rotation.set(-0.35, 0, -1.2);
-      if (lUpLeg) lUpLeg.rotation.set(-1.35, 0, 0);
-      if (rUpLeg) rUpLeg.rotation.set(-1.35, 0, 0);
+      setBoneOffset('LeftArm', -0.45, 0, 1.15);
+      setBoneOffset('RightArm', -0.45, 0, -1.15);
+      setBoneOffset('LeftUpLeg', -1.32, 0, 0);
+      setBoneOffset('RightUpLeg', -1.32, 0, 0);
+      setBoneOffset('LeftLeg', 1.35, 0, 0);
+      setBoneOffset('RightLeg', 1.35, 0, 0);
+      setBoneOffset('Spine1', -0.05, 0, 0);
+      if (hipsB) hipsB.position.y = restHipsY - 26;
     } else if (currentAnim === 'wave' || currentAnim === 'heart') {
       const w = Math.sin(glbElapsed * 8.0) * 0.25;
-      if (rArm) rArm.rotation.set(0, 0, -0.35 + w);
-      if (lArm) lArm.rotation.set(0, 0, currentAnim === 'heart' ? 0.35 - w : 1.28);
-      if (lUpLeg) lUpLeg.rotation.set(0, 0, 0);
-      if (rUpLeg) rUpLeg.rotation.set(0, 0, 0);
+      setBoneOffset('RightArm', 0, 0, -0.3 + w);
+      setBoneOffset('LeftArm', 0, 0, currentAnim === 'heart' ? 0.3 - w : 1.22);
+      setBoneOffset('LeftUpLeg', 0, 0, 0);
+      setBoneOffset('RightUpLeg', 0, 0, 0);
+      setBoneOffset('LeftLeg', 0, 0, 0);
+      setBoneOffset('RightLeg', 0, 0, 0);
+      if (hipsB) hipsB.position.y = restHipsY;
     } else {
-      // Relaxed IDLE breathing + subtle head glance (never T-pose, never dancing)
-      const breath = Math.sin(glbElapsed * 1.8) * 0.025;
-      if (lArm) lArm.rotation.set(0, 0, 1.28 + breath);
-      if (rArm) rArm.rotation.set(0, 0, -1.28 - breath);
-      if (lUpLeg) lUpLeg.rotation.set(0, 0, 0);
-      if (rUpLeg) rUpLeg.rotation.set(0, 0, 0);
-      if (spineB) spineB.rotation.x = breath * 0.8;
-      if (headB) headB.rotation.y = Math.sin(glbElapsed * 0.7) * 0.09;
+      // Natural IDLE standing: relaxed arms down at sides, straight forward legs/feet, subtle breathing & head glance
+      const breath = Math.sin(glbElapsed * 1.8) * 0.02;
+      setBoneOffset('LeftArm', 0.04, 0, 1.22 + breath);
+      setBoneOffset('RightArm', 0.04, 0, -1.22 - breath);
+      setBoneOffset('LeftUpLeg', 0, 0, 0);
+      setBoneOffset('RightUpLeg', 0, 0, 0);
+      setBoneOffset('LeftLeg', 0, 0, 0);
+      setBoneOffset('RightLeg', 0, 0, 0);
+      setBoneOffset('Spine1', breath * 0.8, 0, 0);
+      setBoneOffset('Head', 0, Math.sin(glbElapsed * 0.65) * 0.08, 0);
+      if (hipsB) hipsB.position.y = restHipsY;
     }
   }
 

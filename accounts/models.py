@@ -10,7 +10,7 @@ DEFAULT_AVATAR_CONFIG = {
     'gender': 'female',
     'glb_model': 'michelle',
     'skin_tone': '#F1C27D',
-    'hair_style': 'short_wave',
+    'hair_style': 'long_straight',
     'hair_color': '#2C222B',
     'face_style': 'warm_smile',
     'outfit_style': 'knit_sweater',

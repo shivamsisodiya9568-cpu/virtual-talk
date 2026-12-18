@@ -12,7 +12,7 @@ from .models import DEFAULT_AVATAR_CONFIG, InviteCode, User
 
 AVATAR_PRESETS = {
     'female_casual': {
-        'label': 'Aria — Casual Studio (Female)',
+        'label': 'Aria — Studio Human (Female)',
         'gender': 'female',
         'glb_model': 'michelle',
         'skin_tone': '#F1C27D',
@@ -36,7 +36,7 @@ AVATAR_PRESETS = {
         'accessory': 'glasses',
     },
     'male_explorer': {
-        'label': 'Alex — Urban Explorer (Male)',
+        'label': 'Alex — Explorer Human (Male)',
         'gender': 'male',
         'glb_model': 'soldier',
         'skin_tone': '#C68642',
@@ -46,18 +46,6 @@ AVATAR_PRESETS = {
         'outfit_style': 'hoodie',
         'outfit_color': '#E8A87C',
         'accessory': 'none',
-    },
-    'male_modern': {
-        'label': 'Liam — Modern Lounge (Male)',
-        'gender': 'male',
-        'glb_model': 'xbot',
-        'skin_tone': '#8D5524',
-        'hair_style': 'short_wave',
-        'hair_color': '#241C1B',
-        'face_style': 'warm_smile',
-        'outfit_style': 'cardigan',
-        'outfit_color': '#36D399',
-        'accessory': 'headphones',
     },
 }
 
