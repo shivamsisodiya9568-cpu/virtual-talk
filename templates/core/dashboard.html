@@ -2,15 +2,56 @@
 {% block title %}Home — Virtual Talk{% endblock %}
 {% block content %}
 <div class="vt-topbar">
-  <div>
-    <h1 style="font-size:28px; font-weight:800;">Welcome back, <span class="vt-gradient-text">{{ user.get_display_name }}</span></h1>
-    <p style="margin:0; color:var(--vt-muted);">Your friends, rooms, and live conversations in one glowing space.</p>
+  <div style="display:flex; align-items:center; gap:14px;">
+    <div class="vt-avatar" style="width:54px; height:54px; font-size:18px;">
+      {% if user.avatar_image %}<img src="{{ user.avatar_image.url }}" alt="{{ user.get_display_name }}" />{% else %}{{ user.initials }}{% endif %}
+    </div>
+    <div>
+      <h1 style="font-size:26px; font-weight:800; margin:0;">Welcome back, <span class="vt-gradient-text">{{ user.get_display_name }}</span></h1>
+      <p style="margin:2px 0 0; color:var(--vt-muted); font-size:14px;">
+        <span class="vt-status-dot vt-status-online"></span>
+        Mood: <strong>{{ user.get_mood_status_display }}</strong>
+        {% if user.mood_note %} &bull; {{ user.mood_note }}{% endif %}
+      </p>
+    </div>
   </div>
   <div style="display:flex; gap:10px; flex-wrap:wrap;">
     <a href="{% url 'rooms:my_room' %}" class="vt-btn vt-btn-primary">🌌 Enter My 3D Room</a>
     <a href="{% url 'accounts:avatar_customizer' %}" class="vt-btn vt-btn-secondary">✨ Customize Avatar</a>
   </div>
 </div>
+
+{% if pending_requests %}
+  <div class="vt-card" style="margin-bottom:20px; border-color:rgba(118,87,255,0.4);">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+      <h2 style="font-size:17px; margin:0;">Pending Friend Requests <span class="vt-badge" style="margin-left:6px;">{{ pending_requests|length }}</span></h2>
+      <a href="{% url 'friends:list' %}" style="font-size:13px; font-weight:600;">Manage All &rarr;</a>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px;">
+      {% for req in pending_requests %}
+        <div class="vt-card-soft" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px;">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <div class="vt-avatar vt-avatar-sm">{{ req.sender.initials }}</div>
+            <div style="min-width:0;">
+              <a href="{% url 'accounts:user_profile' req.sender.username %}" style="font-weight:600; font-size:13px; color:var(--vt-text); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ req.sender.get_display_name }}</a>
+              <span style="font-size:11px; color:var(--vt-muted);">@{{ req.sender.username }}</span>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <form method="post" action="{% url 'friends:accept_request' req.id %}">
+              {% csrf_token %}
+              <button type="submit" class="vt-btn vt-btn-primary vt-btn-sm">Accept</button>
+            </form>
+            <form method="post" action="{% url 'friends:reject_request' req.id %}">
+              {% csrf_token %}
+              <button type="submit" class="vt-btn vt-btn-ghost vt-btn-sm">Decline</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
 
 {% if birthday_friends %}
   <div class="vt-card vt-card-interactive" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(118,87,255,0.22), rgba(214,91,255,0.18)); border-color:rgba(214,91,255,0.45);">

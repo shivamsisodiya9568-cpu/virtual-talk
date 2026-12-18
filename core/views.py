@@ -59,6 +59,9 @@ def dashboard_view(request):
     unread_room_notes = RoomNote.objects.filter(
         room__owner=request.user, is_read_by_owner=False
     ).select_related('author')[:5]
+    pending_requests = FriendRequest.objects.filter(
+        receiver=request.user, status='pending'
+    ).select_related('sender')[:5]
 
     return render(request, 'core/dashboard.html', {
         'friends': friends,
@@ -67,6 +70,7 @@ def dashboard_view(request):
         'recent_chats': recent_chats,
         'recent_notifications': recent_notifications,
         'unread_room_notes': unread_room_notes,
+        'pending_requests': pending_requests,
         'moods': User.MOOD_CHOICES,
     })
 

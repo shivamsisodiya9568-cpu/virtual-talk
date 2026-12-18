@@ -108,21 +108,32 @@
 <script>
   (function () {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${proto}//${location.host}/ws/notifications/`);
-    ws.onmessage = function (e) {
-      try {
-        const data = JSON.parse(e.data);
-        if (data.event === 'notification' && data.notification) {
-          const n = data.notification;
-          const container = document.getElementById('vt-toast-container');
-          const toast = document.createElement('div');
-          toast.className = 'vt-toast';
-          toast.innerHTML = `<div style="font-weight:700; font-size:13px;">${n.title}</div><div style="font-size:12px; color:var(--vt-muted); margin-top:2px;">${n.body || ''}</div>`;
-          container.appendChild(toast);
-          setTimeout(() => toast.remove(), 5000);
-        }
-      } catch (_) {}
-    };
+    let retryDelay = 1500;
+    function connectNotifWs() {
+      const ws = new WebSocket(`${proto}//${location.host}/ws/notifications/`);
+      ws.onopen = function () { retryDelay = 1500; };
+      ws.onmessage = function (e) {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.event === 'notification' && data.notification) {
+            const n = data.notification;
+            const container = document.getElementById('vt-toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'vt-toast';
+            toast.innerHTML = `<div style="font-weight:700; font-size:13px;"></div><div style="font-size:12px; color:var(--vt-muted); margin-top:2px;"></div>`;
+            toast.children[0].textContent = n.title;
+            toast.children[1].textContent = n.body || '';
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 5000);
+          }
+        } catch (_) {}
+      };
+      ws.onclose = function () {
+        setTimeout(connectNotifWs, Math.min(retryDelay, 15000));
+        retryDelay *= 1.5;
+      };
+    }
+    connectNotifWs();
   })();
 </script>
 {% else %}
