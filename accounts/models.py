@@ -6,14 +6,15 @@ from django.utils import timezone
 
 
 DEFAULT_AVATAR_CONFIG = {
-    'preset': 'cozy_classic',
+    'preset': 'female_casual',
+    'gender': 'female',
     'glb_model': 'michelle',
     'skin_tone': '#F1C27D',
     'hair_style': 'short_wave',
     'hair_color': '#2C222B',
     'face_style': 'warm_smile',
     'outfit_style': 'knit_sweater',
-    'outfit_color': '#6657E8',
+    'outfit_color': '#7657FF',
     'accessory': 'none',
 }
 

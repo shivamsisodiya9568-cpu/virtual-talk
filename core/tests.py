@@ -141,14 +141,38 @@ class VirtualTalkCoreTests(TestCase):
     def test_avatar_and_room_customization_api(self):
         c_alice = Client()
         c_alice.login(username='alice', password='Password123!')
+        # Female avatar selection & persistence
         resp = c_alice.post(
             reverse('accounts:api_save_avatar'),
-            data=json.dumps({'hair_style': 'curly_bob', 'accessory': 'glasses'}),
+            data=json.dumps({
+                'gender': 'female',
+                'glb_model': 'michelle',
+                'hair_style': 'curly_bob',
+                'accessory': 'glasses',
+            }),
             content_type='application/json',
         )
         self.assertEqual(resp.status_code, 200)
         self.u1.refresh_from_db()
-        self.assertEqual(self.u1.avatar_config.get('hair_style'), 'curly_bob')
+        self.assertEqual(self.u1.avatar_config.get('gender'), 'female')
+        self.assertEqual(self.u1.avatar_config.get('glb_model'), 'michelle')
+
+        # Male avatar selection & persistence across re-login
+        resp_m = c_alice.post(
+            reverse('accounts:api_save_avatar'),
+            data=json.dumps({
+                'gender': 'male',
+                'glb_model': 'soldier',
+                'hair_style': 'short_wave',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(resp_m.status_code, 200)
+        c_alice.logout()
+        c_alice.login(username='alice', password='Password123!')
+        self.u1.refresh_from_db()
+        self.assertEqual(self.u1.get_avatar_config().get('gender'), 'male')
+        self.assertEqual(self.u1.get_avatar_config().get('glb_model'), 'soldier')
 
         resp2 = c_alice.post(
             reverse('rooms:api_save_config'),

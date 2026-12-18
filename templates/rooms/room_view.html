@@ -12,18 +12,18 @@
   </script>
 {% endblock %}
 {% block content %}
-<div class="vt-topbar">
+<div class="vt-topbar" style="margin-bottom:14px;">
   <div>
-    <h1 style="font-size:25px;">{{ room.title }}</h1>
-    <p style="margin:0; color:var(--vt-muted);">
+    <h1 style="font-size:22px; margin:0;">{{ room.title }}</h1>
+    <p style="margin:2px 0 0; font-size:13px; color:var(--vt-muted);">
       Owner: <strong>{{ room.owner.get_display_name }}</strong> &bull;
-      Theme: {{ room.get_theme_display }} &bull;
-      Atmosphere: <strong>{{ room.atmosphere_mood|title }}</strong>
+      {{ room.get_theme_display }} &bull;
+      Mood: <strong>{{ room.atmosphere_mood|title }}</strong>
     </p>
   </div>
   <div style="display:flex; gap:8px; flex-wrap:wrap;">
     <button type="button" id="silent-toggle-btn" class="vt-btn vt-btn-secondary vt-btn-sm">
-      🎧 Silent Hangout: <span id="silent-status-text">Off</span>
+      🎧 Silent: <span id="silent-status-text">Off</span>
     </button>
     {% if room.is_secret_enabled or is_owner %}
       <a href="{% url 'rooms:secret' room.owner.username %}" class="vt-btn vt-btn-accent vt-btn-sm">🔐 Secret Room</a>
@@ -35,21 +35,23 @@
 </div>
 
 {% if is_owner_birthday %}
-  <div class="vt-card" style="margin-bottom:16px; background:linear-gradient(135deg, rgba(118,87,255,0.24), rgba(214,91,255,0.2)); border-color:rgba(214,91,255,0.45);">
-    <strong>🎂 Happy Birthday, {{ room.owner.get_display_name }}!</strong> Leave a birthday note or celebrate together in the room!
+  <div class="vt-card" style="margin-bottom:14px; padding:12px 16px; background:linear-gradient(135deg, rgba(118,87,255,0.24), rgba(214,91,255,0.2)); border-color:rgba(214,91,255,0.45);">
+    <strong>🎂 Happy Birthday, {{ room.owner.get_display_name }}!</strong> Celebrate together in the room!
   </div>
 {% endif %}
 
-<div class="vt-room-layout">
-  <!-- Left: 3D Room Canvas + Walk-to-Chat + Shared Drawing Board -->
-  <div style="display:flex; flex-direction:column; gap:16px;">
+<!-- Three-Column Desktop Layout: Sidebar (base.html) | Center 3D Room | Right Dedicated Chat -->
+<div class="vt-room-workspace">
+  <!-- CENTER: Large Interactive 3D Room -->
+  <div class="vt-room-stage-col">
     <div class="vt-canvas-wrap">
       <div class="vt-canvas-overlay">
         <div class="vt-overlay-chip" id="proximity-chip">Click floor or use WASD to walk</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
           <button type="button" id="follow-cam-btn" class="vt-overlay-chip" style="cursor:pointer;" onclick="toggleFollowCam()">🎥 Follow: Off</button>
           <button type="button" id="quality-btn" class="vt-overlay-chip" style="cursor:pointer;" onclick="toggleQuality()">⚡ Quality: Auto</button>
-          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sitOnSofa()">🛋️ Sit on Sofa</button>
+          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sitOnSofa()">🛋️ Sit</button>
+          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="setAvatarAnim('idle')">🧍 Idle</button>
           <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="setAvatarAnim('dance')">💃 Dance</button>
           <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sendEmote('👋', 'wave')">👋 Wave</button>
           <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sendEmote('❤️', 'heart')">❤️</button>
@@ -58,54 +60,172 @@
       <div id="vt-room-canvas" style="width:100%; height:100%;"></div>
     </div>
 
-    <!-- Persistent Common Room Chat -->
-    <div class="vt-card" style="padding:16px 18px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="font-size:15px; margin:0;">💬 Room Chat (Saved)</h3>
-        <span style="font-size:11px; color:var(--vt-muted);">Visible to everyone in this room</span>
+    <!-- Collapsible Social Extras below the 3D viewport (Shared Drawing Board, Memories, Quizzes) -->
+    <details class="vt-card" style="padding:14px 18px;">
+      <summary style="cursor:pointer; font-weight:700; font-size:14px; color:var(--vt-text);">🎨 Shared Drawing Board, Memories &amp; Group Quizzes</summary>
+      <div class="vt-grid vt-grid-2" style="margin-top:16px;">
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <h4 style="font-size:15px; margin:0;">🎨 Shared Drawing Board</h4>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="color" id="draw-color" value="#7657FF" style="width:32px; height:28px; border:none; background:none; cursor:pointer;" />
+              <button type="button" id="clear-board-btn" class="vt-btn vt-btn-ghost vt-btn-sm">Clear</button>
+            </div>
+          </div>
+          <canvas id="shared-board" width="760" height="240" style="width:100%; height:190px; border:1px solid var(--vt-border-glow); border-radius:12px; background:#0D1124; touch-action:none; cursor:crosshair;"></canvas>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div>
+            <h4 style="font-size:15px; margin-bottom:8px;">📸 Friendship Memories</h4>
+            <form method="post" action="{% url 'rooms:add_memory' room.id %}" enctype="multipart/form-data" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+              {% csrf_token %}
+              <input type="text" name="title" class="vt-input" style="flex:1; min-width:120px;" placeholder="Memory title..." required />
+              <input type="file" name="image" accept="image/*" class="vt-input" style="flex:1; min-width:140px;" />
+              <button type="submit" class="vt-btn vt-btn-secondary vt-btn-sm">Add</button>
+            </form>
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
+              {% for mem in memories|slice:":6" %}
+                <div class="vt-card-soft" style="padding:6px;">
+                  {% if mem.image %}
+                    <img src="{{ mem.image.url }}" alt="{{ mem.title }}" style="width:100%; height:52px; object-fit:cover; border-radius:6px; margin-bottom:3px;" />
+                  {% endif %}
+                  <div style="font-weight:600; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ mem.title }}</div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div>
+            <h4 style="font-size:15px; margin-bottom:6px;">🧠 Group Quizzes</h4>
+            {% for quiz in quizzes|slice:":2" %}
+              <div class="vt-card-soft" style="padding:10px; margin-bottom:8px;">
+                <div style="font-weight:700; font-size:13px; margin-bottom:4px;">{{ quiz.title }}</div>
+                <form method="post" action="{% url 'rooms:submit_quiz' quiz.id %}">
+                  {% csrf_token %}
+                  {% for q in quiz.questions.all %}
+                    <div style="font-size:12px; margin-bottom:4px;">{{ q.prompt }}</div>
+                    <label style="display:inline-block; font-size:11px; margin-right:8px;"><input type="radio" name="q_{{ q.id }}" value="A" required /> {{ q.option_a }}</label>
+                    <label style="display:inline-block; font-size:11px; margin-right:8px;"><input type="radio" name="q_{{ q.id }}" value="B" /> {{ q.option_b }}</label>
+                    <label style="display:inline-block; font-size:11px;"><input type="radio" name="q_{{ q.id }}" value="C" /> {{ q.option_c }}</label>
+                  {% endfor %}
+                  <button type="submit" class="vt-btn vt-btn-primary vt-btn-sm" style="margin-top:6px;">Submit</button>
+                </form>
+              </div>
+            {% empty %}
+              <p style="font-size:12px; color:var(--vt-muted); margin:0;">No quizzes yet.</p>
+            {% endfor %}
+            <details>
+              <summary style="cursor:pointer; font-size:12px; font-weight:600; color:#8FA8FF;">+ Create Quiz</summary>
+              <form method="post" action="{% url 'rooms:create_quiz' room.id %}" style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
+                {% csrf_token %}
+                <input type="text" name="title" class="vt-input" placeholder="Quiz title" required />
+                <input type="text" name="prompt" class="vt-input" placeholder="Question..." required />
+                <input type="text" name="option_a" class="vt-input" placeholder="Option A" required />
+                <input type="text" name="option_b" class="vt-input" placeholder="Option B" required />
+                <input type="text" name="option_c" class="vt-input" placeholder="Option C" required />
+                <select name="correct_option" class="vt-input">
+                  <option value="A">Correct: A</option>
+                  <option value="B">Correct: B</option>
+                  <option value="C">Correct: C</option>
+                </select>
+                <button type="submit" class="vt-btn vt-btn-secondary vt-btn-sm">Create</button>
+              </form>
+            </details>
+          </div>
+        </div>
       </div>
-      <div id="room-chat-feed" style="margin-bottom:10px; max-height:170px; overflow-y:auto; font-size:13px; color:var(--vt-text); display:flex; flex-direction:column; gap:8px; padding-right:4px;">
+    </details>
+  </div>
+
+  <!-- RIGHT: Dedicated Real-Time Chat & Room Panel (Bottom Sheet on Mobile) -->
+  <aside class="vt-room-chat-panel" id="vt-room-chat-panel" aria-label="Room Chat Panel">
+    <div class="vt-sheet-handle" id="vt-sheet-handle">
+      <div class="vt-sheet-pill"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:700; font-size:13px;">💬 Room Chat &amp; Notes</span>
+        <span id="vt-sheet-unread" class="vt-badge" style="display:none;">New</span>
+      </div>
+    </div>
+
+    <div class="vt-room-panel-tabs">
+      <button type="button" class="vt-tab-btn active" onclick="switchRoomTab('chat', this)">💬 Chat</button>
+      <button type="button" class="vt-tab-btn" onclick="switchRoomTab('notes', this)">📝 Notes</button>
+      {% if is_owner %}
+        <button type="button" class="vt-tab-btn" onclick="switchRoomTab('customize', this)">🪴 Decor</button>
+      {% endif %}
+    </div>
+
+    <!-- TAB 1: Live Persistent Room Chat -->
+    <div id="tab-chat" style="display:flex; flex-direction:column; flex:1; min-height:0; position:relative;">
+      <div class="vt-room-chat-feed" id="room-chat-feed">
         {% for cm in room_chat_messages %}
-          <div data-room-chat-id="{{ cm.id }}" style="display:flex; align-items:flex-start; gap:8px;">
-            <div class="vt-avatar vt-avatar-sm" style="width:26px; height:26px; font-size:10px;">
+          <div data-room-chat-id="{{ cm.id }}" style="display:flex; align-items:flex-end; gap:8px; {% if cm.sender_id == user.id %}flex-direction:row-reverse;{% endif %}">
+            <div class="vt-avatar vt-avatar-sm" style="width:28px; height:28px; font-size:10px;">
               {% if cm.sender.avatar_image %}<img src="{{ cm.sender.avatar_image.url }}" alt="{{ cm.sender.get_display_name }}" />{% else %}{{ cm.sender.initials }}{% endif %}
             </div>
-            <div style="min-width:0; flex:1; background:rgba(255,255,255,0.04); padding:6px 10px; border-radius:10px;">
-              <div style="display:flex; justify-content:space-between; gap:8px; font-size:11px;">
+            <div class="vt-room-msg-bubble {% if cm.sender_id == user.id %}vt-room-msg-me{% else %}vt-room-msg-them{% endif %}">
+              <div style="display:flex; justify-content:space-between; gap:8px; font-size:11px; opacity:0.8; margin-bottom:2px;">
                 <strong>{{ cm.sender.get_display_name }}</strong>
-                <span style="color:var(--vt-muted);">{{ cm.created_at|date:"H:i" }}</span>
+                <span>{{ cm.created_at|date:"H:i" }}</span>
               </div>
-              <div style="white-space:pre-wrap; overflow-wrap:anywhere;">{{ cm.content }}</div>
+              <div style="white-space:pre-wrap;">{{ cm.content }}</div>
             </div>
           </div>
         {% empty %}
-          <div id="room-chat-empty" style="font-size:12px; color:var(--vt-muted);">No room chat messages yet. Say hello!</div>
+          <div id="room-chat-empty" class="vt-empty-state" style="margin:auto 0; padding:20px; font-size:13px;">
+            No room messages yet. Say hello to everyone here!
+          </div>
         {% endfor %}
       </div>
-      <form id="walk-chat-form" style="display:flex; gap:10px; align-items:center;">
-        <input id="walk-chat-input" type="text" class="vt-input" placeholder="Say something in the room..." maxlength="500" />
-        <button type="submit" class="vt-btn vt-btn-primary">Send</button>
+
+      <button type="button" id="vt-new-msg-pill" class="vt-btn vt-btn-accent vt-btn-sm vt-new-msg-pill" onclick="scrollRoomChatToBottom()">
+        &darr; New messages
+      </button>
+
+      <div id="room-emoji-bar" style="display:none; padding:6px 12px; border-top:1px solid var(--vt-border); background:rgba(9,11,24,0.75); gap:5px; flex-wrap:wrap;">
+        {% for em in "😊 😂 ❤️ 🔥 ✨ 👋 🎉 🙌" %}
+          {% if em != " " %}
+            <button type="button" class="vt-react-btn" onclick="insertRoomEmoji('{{ em }}')">{{ em }}</button>
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <form id="walk-chat-form" style="padding:10px 12px; border-top:1px solid var(--vt-border); display:flex; gap:8px; align-items:center; background:rgba(9,11,24,0.55);">
+        <button type="button" class="vt-btn vt-btn-ghost vt-btn-sm" onclick="toggleRoomEmoji()" title="Emoji" style="padding:7px 9px;">😊</button>
+        <input id="walk-chat-input" type="text" class="vt-input" placeholder="Message room..." maxlength="500" autocomplete="off" />
+        <button type="submit" class="vt-btn vt-btn-primary vt-btn-sm">Send</button>
       </form>
     </div>
 
-    <!-- Shared Drawing Board -->
-    <div class="vt-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-        <h3 style="font-size:17px; margin:0;">🎨 Shared Drawing Board</h3>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <input type="color" id="draw-color" value="#7657FF" style="width:36px; height:32px; border:none; background:none; cursor:pointer;" />
-          <button type="button" id="clear-board-btn" class="vt-btn vt-btn-ghost vt-btn-sm">Clear</button>
-        </div>
+    <!-- TAB 2: Persistent Offline Room Notes -->
+    <div id="tab-notes" style="display:none; flex-direction:column; flex:1; min-height:0; padding:14px; overflow-y:auto;">
+      <p style="font-size:12px; color:var(--vt-muted); margin:0 0 10px;">
+        Leave a persistent note for {{ room.owner.get_display_name }} — saved even when they are offline.
+      </p>
+      <form method="post" action="{% url 'messaging:leave_room_note' room.id %}" style="display:flex; gap:8px; margin-bottom:12px;">
+        {% csrf_token %}
+        <input type="text" name="content" class="vt-input" placeholder="Write a note..." maxlength="500" required />
+        <button type="submit" class="vt-btn vt-btn-primary vt-btn-sm">Post</button>
+      </form>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        {% for note in notes %}
+          <div class="vt-card-soft" style="padding:10px 12px;">
+            <div style="display:flex; justify-content:space-between; font-size:11px;">
+              <strong>{{ note.author.get_display_name }}</strong>
+              <span style="color:var(--vt-muted);">{{ note.created_at|date:"M d, H:i" }}</span>
+            </div>
+            <div style="font-size:13px; margin-top:3px;">{{ note.content }}</div>
+          </div>
+        {% empty %}
+          <div class="vt-empty-state" style="padding:18px; font-size:12px;">No notes yet. Leave the first one!</div>
+        {% endfor %}
       </div>
-      <canvas id="shared-board" width="760" height="240" style="width:100%; height:220px; border:1px solid var(--vt-border-glow); border-radius:12px; background:#0D1124; touch-action:none; cursor:crosshair;"></canvas>
     </div>
-  </div>
 
-  <!-- Right Column: Room Notes, Customization, Memories, Quizzes -->
-  <div style="display:flex; flex-direction:column; gap:16px;">
+    <!-- TAB 3: Room Customization (Owner Only) -->
     {% if is_owner %}
-    <section class="vt-card">
-      <h3 style="font-size:17px; margin-bottom:10px;">🪴 Customize My Room</h3>
+    <div id="tab-customize" style="display:none; flex-direction:column; flex:1; min-height:0; padding:14px; overflow-y:auto;">
       <div class="vt-form-group">
         <label class="vt-label">Room Title</label>
         <input id="room-title-input" type="text" class="vt-input" value="{{ room.title }}" />
@@ -122,7 +242,7 @@
         <label class="vt-label">Add Furniture / Decor</label>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="vt-btn vt-btn-secondary vt-btn-sm" onclick="addDecor('plant', '#36B978')">+ Plant</button>
-          <button type="button" class="vt-btn vt-btn-secondary vt-btn-sm" onclick="addDecor('sofa', '#6657E8')">+ Sofa</button>
+          <button type="button" class="vt-btn vt-btn-secondary vt-btn-sm" onclick="addDecor('sofa', '#7657FF')">+ Sofa</button>
           <button type="button" class="vt-btn vt-btn-secondary vt-btn-sm" onclick="addDecor('floor_lamp', '#E8A87C')">+ Lamp</button>
           <button type="button" class="vt-btn vt-btn-secondary vt-btn-sm" onclick="addDecor('bookshelf', '#A87C56')">+ Bookshelf</button>
           <button type="button" class="vt-btn vt-btn-ghost vt-btn-sm" onclick="removeDecor()">Undo Last</button>
@@ -137,98 +257,9 @@
       </div>
       <button type="button" id="save-room-btn" class="vt-btn vt-btn-primary" style="width:100%;">Save Room Changes</button>
       <div id="room-save-msg" style="font-size:12px; color:var(--vt-online); margin-top:6px;"></div>
-    </section>
+    </div>
     {% endif %}
-
-    <!-- Persistent Room Notes (Offline Messaging Area) -->
-    <section class="vt-card">
-      <h3 style="font-size:17px; margin-bottom:8px;">📝 Room Messaging Area</h3>
-      <p style="font-size:12px; color:var(--vt-muted); margin-bottom:10px;">
-        Leave a persistent note for {{ room.owner.get_display_name }} — saved even when they are offline.
-      </p>
-      <form method="post" action="{% url 'messaging:leave_room_note' room.id %}" style="display:flex; gap:8px; margin-bottom:12px;">
-        {% csrf_token %}
-        <input type="text" name="content" class="vt-input" placeholder="Write a note..." maxlength="500" required />
-        <button type="submit" class="vt-btn vt-btn-primary vt-btn-sm">Post</button>
-      </form>
-      <div style="display:flex; flex-direction:column; gap:8px; max-height:200px; overflow-y:auto;">
-        {% for note in notes %}
-          <div class="vt-card-soft" style="padding:10px 12px;">
-            <div style="display:flex; justify-content:space-between; font-size:12px;">
-              <strong>{{ note.author.get_display_name }}</strong>
-              <span style="color:var(--vt-muted);">{{ note.created_at|date:"M d, H:i" }}</span>
-            </div>
-            <div style="font-size:13px; margin-top:2px;">{{ note.content }}</div>
-          </div>
-        {% empty %}
-          <p style="font-size:13px; color:var(--vt-muted); margin:0;">No notes yet. Leave the first one!</p>
-        {% endfor %}
-      </div>
-    </section>
-
-    <!-- Friendship Memories Gallery -->
-    <section class="vt-card">
-      <h3 style="font-size:17px; margin-bottom:10px;">📸 Friendship Memories</h3>
-      <form method="post" action="{% url 'rooms:add_memory' room.id %}" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
-        {% csrf_token %}
-        <input type="text" name="title" class="vt-input" placeholder="Memory title..." required />
-        <input type="text" name="caption" class="vt-input" placeholder="Short caption..." />
-        <input type="file" name="image" accept="image/*" class="vt-input" />
-        <button type="submit" class="vt-btn vt-btn-secondary vt-btn-sm">Add Memory</button>
-      </form>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        {% for mem in memories %}
-          <div class="vt-card-soft" style="padding:8px;">
-            {% if mem.image %}
-              <img src="{{ mem.image.url }}" alt="{{ mem.title }}" style="width:100%; height:72px; object-fit:cover; border-radius:8px; margin-bottom:4px;" />
-            {% endif %}
-            <div style="font-weight:600; font-size:12px;">{{ mem.title }}</div>
-            <div style="font-size:11px; color:var(--vt-muted);">{{ mem.caption|truncatechars:45 }}</div>
-          </div>
-        {% endfor %}
-      </div>
-    </section>
-
-    <!-- Group Quizzes -->
-    <section class="vt-card">
-      <h3 style="font-size:17px; margin-bottom:10px;">🧠 Group Quizzes</h3>
-      {% for quiz in quizzes %}
-        <div class="vt-card-soft" style="padding:12px; margin-bottom:10px;">
-          <div style="font-weight:700; font-size:14px; margin-bottom:6px;">{{ quiz.title }}</div>
-          <form method="post" action="{% url 'rooms:submit_quiz' quiz.id %}">
-            {% csrf_token %}
-            {% for q in quiz.questions.all %}
-              <div style="font-size:13px; margin-bottom:6px;">{{ q.prompt }}</div>
-              <label style="display:block; font-size:12px;"><input type="radio" name="q_{{ q.id }}" value="A" required /> {{ q.option_a }}</label>
-              <label style="display:block; font-size:12px;"><input type="radio" name="q_{{ q.id }}" value="B" /> {{ q.option_b }}</label>
-              <label style="display:block; font-size:12px;"><input type="radio" name="q_{{ q.id }}" value="C" /> {{ q.option_c }}</label>
-            {% endfor %}
-            <button type="submit" class="vt-btn vt-btn-primary vt-btn-sm" style="margin-top:8px;">Submit Answer</button>
-          </form>
-        </div>
-      {% empty %}
-        <p style="font-size:13px; color:var(--vt-muted);">No quizzes yet. Create one below!</p>
-      {% endfor %}
-
-      <details style="margin-top:8px;">
-        <summary style="cursor:pointer; font-size:13px; font-weight:600; color:var(--vt-primary);">+ Create a Group Quiz</summary>
-        <form method="post" action="{% url 'rooms:create_quiz' room.id %}" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
-          {% csrf_token %}
-          <input type="text" name="title" class="vt-input" placeholder="Quiz title" required />
-          <input type="text" name="prompt" class="vt-input" placeholder="Question..." required />
-          <input type="text" name="option_a" class="vt-input" placeholder="Option A" required />
-          <input type="text" name="option_b" class="vt-input" placeholder="Option B" required />
-          <input type="text" name="option_c" class="vt-input" placeholder="Option C" required />
-          <select name="correct_option" class="vt-input">
-            <option value="A">Correct: A</option>
-            <option value="B">Correct: B</option>
-            <option value="C">Correct: C</option>
-          </select>
-          <button type="submit" class="vt-btn vt-btn-secondary vt-btn-sm">Create Quiz</button>
-        </form>
-      </details>
-    </section>
-  </div>
+  </aside>
 </div>
 {% endblock %}
 
@@ -243,6 +274,9 @@
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   let roomWs = null;
   let roomRetryDelay = 1200;
+
+  const chatFeed = document.getElementById('room-chat-feed');
+  chatFeed.scrollTop = chatFeed.scrollHeight;
 
   const room3d = initRoomScene({
     containerId: 'vt-room-canvas',
@@ -276,7 +310,7 @@
   let lastPt = null;
 
   function drawStroke(s) {
-    ctx.strokeStyle = s.color || '#6657E8';
+    ctx.strokeStyle = s.color || '#7657FF';
     ctx.lineWidth = s.size || 3;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -306,7 +340,7 @@
       color: document.getElementById('draw-color').value, size: 3
     };
     drawStroke(stroke);
-    if (roomWs.readyState === WebSocket.OPEN) {
+    if (roomWs && roomWs.readyState === WebSocket.OPEN) {
       roomWs.send(JSON.stringify({ action: 'draw_stroke', ...stroke }));
     }
     lastPt = pt;
@@ -314,10 +348,81 @@
 
   document.getElementById('clear-board-btn').addEventListener('click', () => {
     ctx.clearRect(0, 0, board.width, board.height);
-    if (roomWs.readyState === WebSocket.OPEN) {
+    if (roomWs && roomWs.readyState === WebSocket.OPEN) {
       roomWs.send(JSON.stringify({ action: 'clear_drawing' }));
     }
   });
+
+  function isNearBottom(el) {
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+  }
+
+  window.scrollRoomChatToBottom = function () {
+    chatFeed.scrollTop = chatFeed.scrollHeight;
+    document.getElementById('vt-new-msg-pill').style.display = 'none';
+  };
+
+  chatFeed.addEventListener('scroll', () => {
+    if (isNearBottom(chatFeed)) {
+      document.getElementById('vt-new-msg-pill').style.display = 'none';
+    }
+  });
+
+  function appendRoomChatBubble(data) {
+    if (data.id && chatFeed.querySelector(`[data-room-chat-id="${data.id}"]`)) return;
+    const empty = document.getElementById('room-chat-empty');
+    if (empty) empty.remove();
+
+    const wasNearBottom = isNearBottom(chatFeed);
+    const isMe = data.user_id === MY_USER_ID;
+
+    const row = document.createElement('div');
+    if (data.id) row.dataset.roomChatId = data.id;
+    row.style.cssText = `display:flex; align-items:flex-end; gap:8px; ${isMe ? 'flex-direction:row-reverse;' : ''}`;
+
+    const av = document.createElement('div');
+    av.className = 'vt-avatar vt-avatar-sm';
+    av.style.cssText = 'width:28px; height:28px; font-size:10px;';
+    if (data.avatar_url) {
+      const img = document.createElement('img');
+      img.src = data.avatar_url;
+      img.alt = data.display_name;
+      av.appendChild(img);
+    } else {
+      av.textContent = data.initials || '?';
+    }
+
+    const box = document.createElement('div');
+    box.className = `vt-room-msg-bubble ${isMe ? 'vt-room-msg-me' : 'vt-room-msg-them'}`;
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex; justify-content:space-between; gap:8px; font-size:11px; opacity:0.8; margin-bottom:2px;';
+    const nm = document.createElement('strong');
+    nm.textContent = data.display_name;
+    const tm = document.createElement('span');
+    tm.textContent = data.created_at || '';
+    hdr.appendChild(nm);
+    hdr.appendChild(tm);
+    const txt = document.createElement('div');
+    txt.style.whiteSpace = 'pre-wrap';
+    txt.textContent = data.message;
+    box.appendChild(hdr);
+    box.appendChild(txt);
+
+    row.appendChild(av);
+    row.appendChild(box);
+    chatFeed.appendChild(row);
+
+    if (wasNearBottom || isMe) {
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+    } else {
+      document.getElementById('vt-new-msg-pill').style.display = 'inline-flex';
+    }
+
+    const panel = document.getElementById('vt-room-chat-panel');
+    if (window.innerWidth < 768 && !panel.classList.contains('sheet-open') && !isMe) {
+      document.getElementById('vt-sheet-unread').style.display = 'inline-block';
+    }
+  }
 
   function connectRoomWs() {
     roomWs = new WebSocket(`${proto}//${location.host}/ws/room/${ROOM_ID}/`);
@@ -336,44 +441,7 @@
         }
       } else if (data.event === 'walk_chat') {
         room3d.showChatBubble(data.user_id, data.message);
-        const feed = document.getElementById('room-chat-feed');
-        if (data.id && feed.querySelector(`[data-room-chat-id="${data.id}"]`)) return;
-        const empty = document.getElementById('room-chat-empty');
-        if (empty) empty.remove();
-        const row = document.createElement('div');
-        if (data.id) row.dataset.roomChatId = data.id;
-        row.style.cssText = 'display:flex; align-items:flex-start; gap:8px;';
-        const av = document.createElement('div');
-        av.className = 'vt-avatar vt-avatar-sm';
-        av.style.cssText = 'width:26px; height:26px; font-size:10px;';
-        if (data.avatar_url) {
-          const img = document.createElement('img');
-          img.src = data.avatar_url;
-          img.alt = data.display_name;
-          av.appendChild(img);
-        } else {
-          av.textContent = data.initials || '?';
-        }
-        const box = document.createElement('div');
-        box.style.cssText = 'min-width:0; flex:1; background:rgba(255,255,255,0.04); padding:6px 10px; border-radius:10px;';
-        const hdr = document.createElement('div');
-        hdr.style.cssText = 'display:flex; justify-content:space-between; gap:8px; font-size:11px;';
-        const nm = document.createElement('strong');
-        nm.textContent = data.display_name;
-        const tm = document.createElement('span');
-        tm.style.color = 'var(--vt-muted)';
-        tm.textContent = data.created_at || '';
-        hdr.appendChild(nm);
-        hdr.appendChild(tm);
-        const txt = document.createElement('div');
-        txt.style.cssText = 'white-space:pre-wrap; overflow-wrap:anywhere;';
-        txt.textContent = data.message;
-        box.appendChild(hdr);
-        box.appendChild(txt);
-        row.appendChild(av);
-        row.appendChild(box);
-        feed.appendChild(row);
-        feed.scrollTop = feed.scrollHeight;
+        appendRoomChatBubble(data);
       } else if (data.event === 'emote') {
         room3d.showChatBubble(data.user_id, data.emoji);
         if (data.anim) room3d.playAvatarAnim(data.user_id, data.anim);
@@ -396,35 +464,72 @@
   }
   connectRoomWs();
 
+  document.getElementById('walk-chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('walk-chat-input');
+    const msg = inp.value.trim();
+    if (msg && roomWs && roomWs.readyState === WebSocket.OPEN) {
+      roomWs.send(JSON.stringify({ action: 'walk_chat', message: msg }));
+      inp.value = '';
+    }
+  });
+
+  // Mobile Bottom Sheet Toggle & Swipe Gestures
+  const sheetPanel = document.getElementById('vt-room-chat-panel');
+  const sheetHandle = document.getElementById('vt-sheet-handle');
+  let touchStartY = 0;
+  sheetHandle.addEventListener('click', () => {
+    sheetPanel.classList.toggle('sheet-open');
+    document.getElementById('vt-sheet-unread').style.display = 'none';
+  });
+  sheetHandle.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].clientY; }, { passive: true });
+  sheetHandle.addEventListener('touchend', (e) => {
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (dy < -25) {
+      sheetPanel.classList.add('sheet-open');
+      document.getElementById('vt-sheet-unread').style.display = 'none';
+    } else if (dy > 25) {
+      sheetPanel.classList.remove('sheet-open');
+    }
+  }, { passive: true });
+
+  window.switchRoomTab = function (tabName, btn) {
+    ['chat', 'notes', 'customize'].forEach((t) => {
+      const el = document.getElementById(`tab-${t}`);
+      if (el) el.style.display = t === tabName ? 'flex' : 'none';
+    });
+    document.querySelectorAll('.vt-tab-btn').forEach((b) => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    if (window.innerWidth < 768) sheetPanel.classList.add('sheet-open');
+  };
+
+  window.toggleRoomEmoji = function () {
+    const bar = document.getElementById('room-emoji-bar');
+    bar.style.display = bar.style.display === 'flex' ? 'none' : 'flex';
+  };
+  window.insertRoomEmoji = function (em) {
+    const inp = document.getElementById('walk-chat-input');
+    inp.value += em;
+    inp.focus();
+  };
+
+  let isSilent = false;
+  document.getElementById('silent-toggle-btn').addEventListener('click', () => {
+    isSilent = !isSilent;
+    document.getElementById('silent-status-text').textContent = isSilent ? 'On' : 'Off';
+    if (roomWs && roomWs.readyState === WebSocket.OPEN) {
+      roomWs.send(JSON.stringify({ action: 'toggle_silent', silent: isSilent }));
+    }
+    if (isSilent) room3d.showChatBubble(MY_USER_ID, '🎧 Silent Hangout');
+  });
+
   let isHighQuality = window.innerWidth >= 768;
   window.toggleQuality = function () {
     isHighQuality = !isHighQuality;
     room3d.setQualityTier(isHighQuality);
     document.getElementById('quality-btn').textContent = isHighQuality ? '⚡ Quality: High' : '⚡ Quality: Perf';
   };
-  window.sitOnSofa = function () {
-    room3d.sitOnNearestSofa();
-  };
-
-  document.getElementById('walk-chat-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const inp = document.getElementById('walk-chat-input');
-    const msg = inp.value.trim();
-    if (msg && roomWs.readyState === WebSocket.OPEN) {
-      roomWs.send(JSON.stringify({ action: 'walk_chat', message: msg }));
-      inp.value = '';
-    }
-  });
-
-  let isSilent = false;
-  document.getElementById('silent-toggle-btn').addEventListener('click', () => {
-    isSilent = !isSilent;
-    document.getElementById('silent-status-text').textContent = isSilent ? 'On' : 'Off';
-    if (roomWs.readyState === WebSocket.OPEN) {
-      roomWs.send(JSON.stringify({ action: 'toggle_silent', silent: isSilent }));
-    }
-    if (isSilent) room3d.showChatBubble(MY_USER_ID, '🎧 Silent Hangout');
-  });
+  window.sitOnSofa = function () { room3d.sitOnNearestSofa(); };
 
   let isFollowing = false;
   window.toggleFollowCam = function () {

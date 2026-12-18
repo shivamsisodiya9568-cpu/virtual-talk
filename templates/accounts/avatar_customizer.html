@@ -34,15 +34,24 @@
     </div>
 
     <div class="vt-form-group">
-      <label class="vt-label">3D Human Character Model (GLB)</label>
-      <select id="cfg-glb-model" class="vt-input">
-        <option value="michelle">Michelle — Studio Human (GLB)</option>
-        <option value="soldier">Alex — Explorer Human (GLB)</option>
+      <label class="vt-label">Gender &amp; Body Type</label>
+      <select id="cfg-gender" class="vt-input">
+        <option value="female">Female</option>
+        <option value="male">Male</option>
       </select>
     </div>
 
     <div class="vt-form-group">
-      <label class="vt-label">Skin Tone (Fallback Rig)</label>
+      <label class="vt-label">3D Human Character Model (GLB)</label>
+      <select id="cfg-glb-model" class="vt-input">
+        <option value="michelle">Aria / Elena — Female Human (GLB)</option>
+        <option value="soldier">Alex — Male Explorer Human (GLB)</option>
+        <option value="xbot">Liam — Male Modern Human (GLB)</option>
+      </select>
+    </div>
+
+    <div class="vt-form-group">
+      <label class="vt-label">Skin Tone</label>
       <select id="cfg-skin" class="vt-input">
         <option value="#FFDBAC">Light Warm</option>
         <option value="#F1C27D">Golden Peach</option>
@@ -103,17 +112,19 @@
   const preview = initAvatarPreview('avatar-preview-canvas', currentCfg);
 
   function syncControls() {
+    document.getElementById('cfg-gender').value = currentCfg.gender || 'female';
     document.getElementById('cfg-glb-model').value = currentCfg.glb_model || 'michelle';
     document.getElementById('cfg-skin').value = currentCfg.skin_tone || '#F1C27D';
     document.getElementById('cfg-hair-style').value = currentCfg.hair_style || 'short_wave';
     document.getElementById('cfg-hair-color').value = currentCfg.hair_color || '#2C222B';
     document.getElementById('cfg-outfit-style').value = currentCfg.outfit_style || 'knit_sweater';
-    document.getElementById('cfg-outfit-color').value = currentCfg.outfit_color || '#6657E8';
+    document.getElementById('cfg-outfit-color').value = currentCfg.outfit_color || '#7657FF';
     document.getElementById('cfg-accessory').value = currentCfg.accessory || 'none';
   }
   syncControls();
 
   function updateFromControls() {
+    currentCfg.gender = document.getElementById('cfg-gender').value;
     currentCfg.glb_model = document.getElementById('cfg-glb-model').value;
     currentCfg.skin_tone = document.getElementById('cfg-skin').value;
     currentCfg.hair_style = document.getElementById('cfg-hair-style').value;
@@ -123,6 +134,16 @@
     currentCfg.accessory = document.getElementById('cfg-accessory').value;
     preview.updateConfig(currentCfg);
   }
+
+  document.getElementById('cfg-gender').addEventListener('change', () => {
+    const g = document.getElementById('cfg-gender').value;
+    if (g === 'male' && document.getElementById('cfg-glb-model').value === 'michelle') {
+      document.getElementById('cfg-glb-model').value = 'soldier';
+    } else if (g === 'female' && document.getElementById('cfg-glb-model').value !== 'michelle') {
+      document.getElementById('cfg-glb-model').value = 'michelle';
+    }
+    updateFromControls();
+  });
 
   ['cfg-glb-model', 'cfg-skin', 'cfg-hair-style', 'cfg-hair-color', 'cfg-outfit-style', 'cfg-outfit-color', 'cfg-accessory'].forEach(id => {
     document.getElementById(id).addEventListener('change', updateFromControls);

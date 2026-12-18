@@ -466,15 +466,23 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
   const GLB_MODEL_MAP = {
     michelle: '/static/models/human_michelle.glb',
     soldier: '/static/models/human_soldier.glb',
+    xbot: '/static/models/human_xbot.glb',
   };
-  const glbUrl = config.glb_url || GLB_MODEL_MAP[config.glb_model || 'michelle'] || GLB_MODEL_MAP.michelle;
+  const modelKey = config.glb_model || (config.gender === 'male' ? 'soldier' : 'michelle');
+  const glbUrl = config.glb_url || GLB_MODEL_MAP[modelKey] || GLB_MODEL_MAP.michelle;
   ring.material.color.setHex(outfitColor);
+
+  let glbModelRef = null;
+  let hasEmbeddedIdle = false;
+  let hasEmbeddedWalk = false;
+  let glbElapsed = Math.random() * 10;
 
   if (glbUrl) {
     gltfLoader.load(
       glbUrl,
       (gltf) => {
         const model = gltf.scene;
+        glbModelRef = model;
         model.traverse((obj) => {
           if (obj.isMesh) {
             obj.castShadow = true;
@@ -496,11 +504,15 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
         const pickClip = (keywords) =>
           clips.find((c) => keywords.some((k) => c.name.toLowerCase().includes(k)));
 
-        const idleClip = pickClip(['idle', 'stand']) || clips[0];
-        const walkClip = pickClip(['walk', 'run']) || idleClip;
-        const sitClip = pickClip(['sit']) || idleClip;
-        const waveClip = pickClip(['wave', 'hello', 'greet']) || idleClip;
-        const danceClip = pickClip(['dance', 'samba']) || clips[0];
+        // Strictly avoid picking dance/samba clips as idle or walk
+        const idleClip = pickClip(['idle', 'stand']);
+        const walkClip = pickClip(['walk', 'run']);
+        const sitClip = pickClip(['sit']);
+        const waveClip = pickClip(['wave', 'hello', 'greet', 'agree']);
+        const danceClip = pickClip(['dance', 'samba']);
+
+        hasEmbeddedIdle = Boolean(idleClip);
+        hasEmbeddedWalk = Boolean(walkClip);
 
         if (idleClip) actions.idle = mixer.clipAction(idleClip);
         if (walkClip) actions.walk = mixer.clipAction(walkClip);
@@ -511,14 +523,14 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
           actions.wave.clampWhenFinished = true;
         }
         if (danceClip) actions.dance = mixer.clipAction(danceClip);
-        actions.heart = actions.wave || actions.idle;
 
+        // Default to IDLE — never auto-play dance
+        currentAnim = 'idle';
         if (actions.idle) {
-          actions.idle.play();
-          currentAnim = 'idle';
+          actions.idle.reset().play();
         }
         mixer.addEventListener('finished', () => {
-          if (currentAnim === 'wave' || currentAnim === 'heart') playAnim('idle');
+          if (currentAnim === 'wave' || currentAnim === 'heart') safePlayAnim('idle');
         });
       },
       undefined,
@@ -526,9 +538,78 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
     );
   }
 
+  function applyNaturalGlbPose(dt) {
+    glbElapsed += dt;
+    if (!glbModelRef) return;
+    // When GLB is playing an embedded clip (e.g. idle, walk, dance), let mixer drive bones
+    const activeClipRunning = actions[currentAnim] && actions[currentAnim].isRunning();
+    if (activeClipRunning) return;
+
+    // Natural standing / walking / sitting / waving pose for GLBs lacking a specific clip (e.g., Michelle)
+    const lArm = glbModelRef.getObjectByName('mixamorigLeftArm');
+    const rArm = glbModelRef.getObjectByName('mixamorigRightArm');
+    const lUpLeg = glbModelRef.getObjectByName('mixamorigLeftUpLeg');
+    const rUpLeg = glbModelRef.getObjectByName('mixamorigRightUpLeg');
+    const spineB = glbModelRef.getObjectByName('mixamorigSpine1') || glbModelRef.getObjectByName('mixamorigSpine');
+    const headB = glbModelRef.getObjectByName('mixamorigHead');
+
+    if (currentAnim === 'walk' && !hasEmbeddedWalk) {
+      const s = Math.sin(glbElapsed * 7.5);
+      if (lArm) lArm.rotation.set(s * 0.45, 0, 1.25);
+      if (rArm) rArm.rotation.set(-s * 0.45, 0, -1.25);
+      if (lUpLeg) lUpLeg.rotation.set(-s * 0.42, 0, 0);
+      if (rUpLeg) rUpLeg.rotation.set(s * 0.42, 0, 0);
+    } else if (currentAnim === 'sit') {
+      if (lArm) lArm.rotation.set(-0.35, 0, 1.2);
+      if (rArm) rArm.rotation.set(-0.35, 0, -1.2);
+      if (lUpLeg) lUpLeg.rotation.set(-1.35, 0, 0);
+      if (rUpLeg) rUpLeg.rotation.set(-1.35, 0, 0);
+    } else if (currentAnim === 'wave' || currentAnim === 'heart') {
+      const w = Math.sin(glbElapsed * 8.0) * 0.25;
+      if (rArm) rArm.rotation.set(0, 0, -0.35 + w);
+      if (lArm) lArm.rotation.set(0, 0, currentAnim === 'heart' ? 0.35 - w : 1.28);
+      if (lUpLeg) lUpLeg.rotation.set(0, 0, 0);
+      if (rUpLeg) rUpLeg.rotation.set(0, 0, 0);
+    } else {
+      // Relaxed IDLE breathing + subtle head glance (never T-pose, never dancing)
+      const breath = Math.sin(glbElapsed * 1.8) * 0.025;
+      if (lArm) lArm.rotation.set(0, 0, 1.28 + breath);
+      if (rArm) rArm.rotation.set(0, 0, -1.28 - breath);
+      if (lUpLeg) lUpLeg.rotation.set(0, 0, 0);
+      if (rUpLeg) rUpLeg.rotation.set(0, 0, 0);
+      if (spineB) spineB.rotation.x = breath * 0.8;
+      if (headB) headB.rotation.y = Math.sin(glbElapsed * 0.7) * 0.09;
+    }
+  }
+
+  function safePlayAnim(name) {
+    if (currentAnim === name) return;
+    if (glbModelRef) {
+      const prev = actions[currentAnim];
+      const next = actions[name];
+      if (prev && prev.isRunning()) prev.fadeOut(0.2);
+      if (next) {
+        next.reset().fadeIn(0.2).play();
+      } else {
+        mixer.stopAllAction();
+        if (name === 'wave' || name === 'heart') {
+          setTimeout(() => {
+            if (currentAnim === name) safePlayAnim('idle');
+          }, 1500);
+        }
+      }
+      currentAnim = name;
+      return;
+    }
+    playAnim(name);
+  }
+
   root.userData = {
-    updateMixer(dt) { mixer.update(dt); },
-    playAnim,
+    updateMixer(dt) {
+      mixer.update(dt);
+      applyNaturalGlbPose(dt);
+    },
+    playAnim: safePlayAnim,
     getAnim: () => currentAnim,
     label,
     ring,
