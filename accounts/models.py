@@ -7,6 +7,7 @@ from django.utils import timezone
 
 DEFAULT_AVATAR_CONFIG = {
     'preset': 'cozy_classic',
+    'glb_model': 'michelle',
     'skin_tone': '#F1C27D',
     'hair_style': 'short_wave',
     'hair_color': '#2C222B',

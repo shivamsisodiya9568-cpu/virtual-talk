@@ -462,10 +462,17 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
     if (currentAnim === 'wave' || currentAnim === 'heart') playAnim('idle');
   });
 
-  // Optional GLB model upgrade hook (Stage 5)
-  if (config.glb_url) {
+  // Load realistic GLB human character model
+  const GLB_MODEL_MAP = {
+    michelle: '/static/models/human_michelle.glb',
+    soldier: '/static/models/human_soldier.glb',
+  };
+  const glbUrl = config.glb_url || GLB_MODEL_MAP[config.glb_model || 'michelle'] || GLB_MODEL_MAP.michelle;
+  ring.material.color.setHex(outfitColor);
+
+  if (glbUrl) {
     gltfLoader.load(
-      config.glb_url,
+      glbUrl,
       (gltf) => {
         const model = gltf.scene;
         model.traverse((obj) => {
@@ -474,7 +481,6 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
             obj.receiveShadow = true;
           }
         });
-        // Normalize height to ~1.72m
         const box = new THREE.Box3().setFromObject(model);
         const h = box.max.y - box.min.y || 1;
         const scale = 1.72 / h;
@@ -494,7 +500,7 @@ function createAvatarEntity(config = {}, displayName = 'Friend') {
         const walkClip = pickClip(['walk', 'run']) || idleClip;
         const sitClip = pickClip(['sit']) || idleClip;
         const waveClip = pickClip(['wave', 'hello', 'greet']) || idleClip;
-        const danceClip = pickClip(['dance']) || idleClip;
+        const danceClip = pickClip(['dance', 'samba']) || clips[0];
 
         if (idleClip) actions.idle = mixer.clipAction(idleClip);
         if (walkClip) actions.walk = mixer.clipAction(walkClip);

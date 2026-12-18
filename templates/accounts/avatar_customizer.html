@@ -34,7 +34,15 @@
     </div>
 
     <div class="vt-form-group">
-      <label class="vt-label">Skin Tone</label>
+      <label class="vt-label">3D Human Character Model (GLB)</label>
+      <select id="cfg-glb-model" class="vt-input">
+        <option value="michelle">Michelle — Studio Human (GLB)</option>
+        <option value="soldier">Alex — Explorer Human (GLB)</option>
+      </select>
+    </div>
+
+    <div class="vt-form-group">
+      <label class="vt-label">Skin Tone (Fallback Rig)</label>
       <select id="cfg-skin" class="vt-input">
         <option value="#FFDBAC">Light Warm</option>
         <option value="#F1C27D">Golden Peach</option>
@@ -95,6 +103,7 @@
   const preview = initAvatarPreview('avatar-preview-canvas', currentCfg);
 
   function syncControls() {
+    document.getElementById('cfg-glb-model').value = currentCfg.glb_model || 'michelle';
     document.getElementById('cfg-skin').value = currentCfg.skin_tone || '#F1C27D';
     document.getElementById('cfg-hair-style').value = currentCfg.hair_style || 'short_wave';
     document.getElementById('cfg-hair-color').value = currentCfg.hair_color || '#2C222B';
@@ -105,6 +114,7 @@
   syncControls();
 
   function updateFromControls() {
+    currentCfg.glb_model = document.getElementById('cfg-glb-model').value;
     currentCfg.skin_tone = document.getElementById('cfg-skin').value;
     currentCfg.hair_style = document.getElementById('cfg-hair-style').value;
     currentCfg.hair_color = document.getElementById('cfg-hair-color').value;
@@ -114,7 +124,7 @@
     preview.updateConfig(currentCfg);
   }
 
-  ['cfg-skin', 'cfg-hair-style', 'cfg-hair-color', 'cfg-outfit-style', 'cfg-outfit-color', 'cfg-accessory'].forEach(id => {
+  ['cfg-glb-model', 'cfg-skin', 'cfg-hair-style', 'cfg-hair-color', 'cfg-outfit-style', 'cfg-outfit-color', 'cfg-accessory'].forEach(id => {
     document.getElementById(id).addEventListener('change', updateFromControls);
   });
 

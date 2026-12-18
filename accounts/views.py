@@ -13,6 +13,7 @@ from .models import DEFAULT_AVATAR_CONFIG, InviteCode, User
 AVATAR_PRESETS = {
     'cozy_classic': {
         'label': 'Cozy Classic',
+        'glb_model': 'michelle',
         'skin_tone': '#F1C27D',
         'hair_style': 'short_wave',
         'hair_color': '#2C222B',
@@ -23,6 +24,7 @@ AVATAR_PRESETS = {
     },
     'creative_studio': {
         'label': 'Creative Studio',
+        'glb_model': 'soldier',
         'skin_tone': '#8D5524',
         'hair_style': 'curly_bob',
         'hair_color': '#1B1418',
@@ -33,6 +35,7 @@ AVATAR_PRESETS = {
     },
     'minimal_nordic': {
         'label': 'Minimal Nordic',
+        'glb_model': 'michelle',
         'skin_tone': '#FFDBAC',
         'hair_style': 'long_straight',
         'hair_color': '#B5895A',
@@ -43,6 +46,7 @@ AVATAR_PRESETS = {
     },
     'evening_lounge': {
         'label': 'Evening Lounge',
+        'glb_model': 'soldier',
         'skin_tone': '#C68642',
         'hair_style': 'bun_updo',
         'hair_color': '#241C1B',
