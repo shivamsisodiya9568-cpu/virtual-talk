@@ -4,7 +4,7 @@
 <div class="vt-topbar">
   <div>
     <h1 style="font-size:26px;">Your Invite Codes</h1>
-    <p style="margin:0; color:var(--vt-text-2);">Virtual Talk is invite-only. Share a code to invite a friend.</p>
+    <p style="margin:0; color:var(--vt-muted);">Virtual Talk is invite-only. Share a code to invite a friend.</p>
   </div>
   <form method="post" action="{% url 'accounts:generate_invite' %}">
     {% csrf_token %}

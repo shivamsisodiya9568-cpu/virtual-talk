@@ -4,7 +4,7 @@
 <div class="vt-topbar">
   <div>
     <h1 style="font-size:26px;">Discover People</h1>
-    <p style="margin:0; color:var(--vt-text-2);">Find friends in the Virtual Talk community.</p>
+    <p style="margin:0; color:var(--vt-muted);">Find friends in the Virtual Talk community.</p>
   </div>
   <form method="get" style="display:flex; gap:8px; width:100%; max-width:360px;">
     <input type="text" name="q" value="{{ query }}" class="vt-input" placeholder="Search username or name..." />
@@ -21,10 +21,10 @@
         </div>
         <div style="min-width:0;">
           <a href="{% url 'accounts:user_profile' item.user.username %}" style="font-weight:700; font-size:15px; color:var(--vt-text);">{{ item.user.get_display_name }}</a>
-          <div style="font-size:12px; color:var(--vt-text-2);">@{{ item.user.username }} &bull; {{ item.user.get_mood_status_display }}</div>
+          <div style="font-size:12px; color:var(--vt-muted);">@{{ item.user.username }} &bull; {{ item.user.get_mood_status_display }}</div>
         </div>
       </div>
-      <p style="margin:0; font-size:13px; color:var(--vt-text-2); flex:1;">{{ item.user.bio|default:"Cozy member of Virtual Talk."|truncatechars:100 }}</p>
+      <p style="margin:0; font-size:13px; color:var(--vt-muted); flex:1;">{{ item.user.bio|default:"Cozy member of Virtual Talk."|truncatechars:100 }}</p>
       <div style="display:flex; gap:8px;">
         {% if item.is_friend %}
           <a href="{% url 'rooms:visit' item.user.username %}" class="vt-btn vt-btn-primary vt-btn-sm" style="flex:1;">Visit Room</a>
@@ -45,7 +45,7 @@
       </div>
     </div>
   {% empty %}
-    <div class="vt-card"><p style="margin:0; color:var(--vt-text-2);">No users matched your search.</p></div>
+    <div class="vt-card"><p style="margin:0; color:var(--vt-muted);">No users matched your search.</p></div>
   {% endfor %}
 </div>
 {% endblock %}

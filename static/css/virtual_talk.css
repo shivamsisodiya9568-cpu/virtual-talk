@@ -11,6 +11,7 @@
   --vt-warm: #FFB380;
   --vt-text: #F5F4FF;
   --vt-muted: #A5A8C3;
+  --vt-text-2: #A5A8C3;
   --vt-dim: #6E7394;
   --vt-online: #36D399;
   --vt-offline: #6E7394;
@@ -757,6 +758,8 @@ select.vt-input option {
   .vt-mobile-nav { display: flex; }
   .vt-main { padding: 18px 14px 88px; }
   .vt-grid-2 { grid-template-columns: 1fr; }
+  .vt-msg { max-width: 88%; }
+  .vt-hero-wrap { padding: 12px 16px 48px; gap: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

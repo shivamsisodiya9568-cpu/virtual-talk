@@ -13,7 +13,7 @@
       </div>
       <div>
         <h1 style="font-size:24px; margin:0;">{{ profile_user.get_display_name }}</h1>
-        <div style="color:var(--vt-text-2); font-size:14px;">
+        <div style="color:var(--vt-muted); font-size:14px;">
           @{{ profile_user.username }} &bull;
           <span class="vt-status-dot {% if profile_user.is_recently_active %}vt-status-online{% else %}vt-status-offline{% endif %}"></span>
           {% if profile_user.is_recently_active %}Online{% else %}Offline{% endif %}
@@ -53,9 +53,9 @@
     </div>
   </div>
 
-  <p style="margin:18px 0 0; color:var(--vt-text-2);">{{ profile_user.bio|default:"No bio added yet." }}</p>
+  <p style="margin:18px 0 0; color:var(--vt-muted);">{{ profile_user.bio|default:"No bio added yet." }}</p>
   {% if profile_user.birthday %}
-    <div style="margin-top:10px; font-size:13px; color:var(--vt-text-2);">🎂 Birthday: {{ profile_user.birthday|date:"F j" }}</div>
+    <div style="margin-top:10px; font-size:13px; color:var(--vt-muted);">🎂 Birthday: {{ profile_user.birthday|date:"F j" }}</div>
   {% endif %}
 </div>
 

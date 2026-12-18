@@ -4,7 +4,7 @@
 <div class="vt-topbar">
   <div>
     <h1 style="font-size:26px;">Friends</h1>
-    <p style="margin:0; color:var(--vt-text-2);">Accepted friends can enter each other’s 3D rooms anytime without extra approval.</p>
+    <p style="margin:0; color:var(--vt-muted);">Accepted friends can enter each other’s 3D rooms anytime without extra approval.</p>
   </div>
   <a href="{% url 'core:discover' %}" class="vt-btn vt-btn-primary">Find Friends</a>
 </div>
@@ -19,7 +19,7 @@
           <div class="vt-avatar vt-avatar-sm">{{ req.sender.initials }}</div>
           <div>
             <a href="{% url 'accounts:user_profile' req.sender.username %}" style="font-weight:700; color:var(--vt-text);">{{ req.sender.get_display_name }}</a>
-            <div style="font-size:12px; color:var(--vt-text-2);">@{{ req.sender.username }}</div>
+            <div style="font-size:12px; color:var(--vt-muted);">@{{ req.sender.username }}</div>
           </div>
         </div>
         <div style="display:flex; gap:8px;">
@@ -50,7 +50,7 @@
             </div>
             <div style="min-width:0;">
               <a href="{% url 'accounts:user_profile' f.username %}" style="font-weight:700; color:var(--vt-text);">{{ f.get_display_name }}</a>
-              <div style="font-size:12px; color:var(--vt-text-2);">
+              <div style="font-size:12px; color:var(--vt-muted);">
                 <span class="vt-status-dot {% if f.is_recently_active %}vt-status-online{% else %}vt-status-offline{% endif %}"></span>
                 {% if f.is_recently_active %}Online{% else %}Offline{% endif %} &bull; {{ f.get_mood_status_display }}
               </div>
@@ -68,7 +68,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <p style="color:var(--vt-text-2); margin:0;">You haven't added any friends yet. Head to <a href="{% url 'core:discover' %}">Discover</a> to connect!</p>
+    <p style="color:var(--vt-muted); margin:0;">You haven't added any friends yet. Head to <a href="{% url 'core:discover' %}">Discover</a> to connect!</p>
   {% endif %}
 </section>
 

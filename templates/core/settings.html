@@ -4,29 +4,29 @@
 <div class="vt-topbar">
   <div>
     <h1 style="font-size:26px;">Settings</h1>
-    <p style="margin:0; color:var(--vt-text-2);">Manage your account, avatar, and invite codes.</p>
+    <p style="margin:0; color:var(--vt-muted);">Manage your account, avatar, and invite codes.</p>
   </div>
 </div>
 
 <div class="vt-grid vt-grid-2">
   <div class="vt-card">
     <h3>Profile &amp; Preferences</h3>
-    <p style="color:var(--vt-text-2); font-size:14px;">Update your display name, bio, birthday, mood, and Silent Hangout preference.</p>
+    <p style="color:var(--vt-muted); font-size:14px;">Update your display name, bio, birthday, mood, and Silent Hangout preference.</p>
     <a href="{% url 'accounts:profile_edit' %}" class="vt-btn vt-btn-primary">Edit Profile</a>
   </div>
   <div class="vt-card">
     <h3>3D Avatar Studio</h3>
-    <p style="color:var(--vt-text-2); font-size:14px;">Customize your hairstyle, skin tone, outfit, and accessories.</p>
+    <p style="color:var(--vt-muted); font-size:14px;">Customize your hairstyle, skin tone, outfit, and accessories.</p>
     <a href="{% url 'accounts:avatar_customizer' %}" class="vt-btn vt-btn-secondary">Open Avatar Studio</a>
   </div>
   <div class="vt-card">
     <h3>Invite-Only Codes</h3>
-    <p style="color:var(--vt-text-2); font-size:14px;">Generate and share invite codes with friends you want to bring into Virtual Talk.</p>
+    <p style="color:var(--vt-muted); font-size:14px;">Generate and share invite codes with friends you want to bring into Virtual Talk.</p>
     <a href="{% url 'accounts:invites' %}" class="vt-btn vt-btn-secondary">Manage Invite Codes</a>
   </div>
   <div class="vt-card">
     <h3>Session</h3>
-    <p style="color:var(--vt-text-2); font-size:14px;">Signed in as <strong>@{{ user.username }}</strong>.</p>
+    <p style="color:var(--vt-muted); font-size:14px;">Signed in as <strong>@{{ user.username }}</strong>.</p>
     <a href="{% url 'accounts:logout' %}" class="vt-btn vt-btn-danger">Log Out</a>
   </div>
 </div>
