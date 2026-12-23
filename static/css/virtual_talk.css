@@ -149,6 +149,34 @@ code {
   padding: 6px 10px 22px;
 }
 
+.vt-logo-img {
+  height: 44px;
+  width: auto;
+  max-width: 100%;
+  display: block;
+  transition: transform 0.22s ease, filter 0.22s ease;
+}
+
+.vt-logo-img:hover {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 0 14px rgba(118, 87, 255, 0.48));
+}
+
+.vt-logo-icon-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: block;
+  flex-shrink: 0;
+  box-shadow: 0 0 18px rgba(118, 87, 255, 0.38);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.vt-logo:hover .vt-logo-icon-img {
+  transform: scale(1.05);
+  box-shadow: 0 0 24px rgba(67, 139, 255, 0.55);
+}
+
 .vt-logo-mark {
   width: 40px;
   height: 40px;

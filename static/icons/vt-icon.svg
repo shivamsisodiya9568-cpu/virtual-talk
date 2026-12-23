@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="vtBg" x1="8" y1="8" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#11152B"/>
+      <stop offset="100%" stop-color="#090B18"/>
+    </linearGradient>
+    <linearGradient id="vtBubble" x1="20" y1="20" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="45%" stop-color="#438BFF"/>
+      <stop offset="80%" stop-color="#7657FF"/>
+      <stop offset="100%" stop-color="#D65BFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#vtBg)" stroke="url(#vtBubble)" stroke-width="3"/>
+  <path d="M30 34C30 27.3726 35.3726 22 42 22H86C92.6274 22 98 27.3726 98 34V74C98 80.6274 92.6274 86 86 86H55L36 102C34.2 103.5 31.5 102.2 31.5 99.8V86H42C35.3726 86 30 80.6274 30 74V34Z" fill="url(#vtBubble)"/>
+  <path d="M44 43L53.5 67L63 43M68 43H84M76 43V67" stroke="#F5F4FF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

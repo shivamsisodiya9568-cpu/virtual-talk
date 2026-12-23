@@ -25,6 +25,14 @@
     <a href="{% url 'accounts:invites' %}" class="vt-btn vt-btn-secondary">Manage Invite Codes</a>
   </div>
   <div class="vt-card">
+    <h3>Android &amp; Desktop App (PWA)</h3>
+    <p style="color:var(--vt-muted); font-size:14px;">Install Virtual Talk as a full-screen standalone app on Android Chrome or desktop.</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" data-vt-install-btn onclick="vtPromptInstall()" class="vt-btn vt-btn-primary" style="display:none;">📲 Install App</button>
+      <a href="{% url 'notifications:center' %}" class="vt-btn vt-btn-secondary">Push Notification Settings</a>
+    </div>
+  </div>
+  <div class="vt-card">
     <h3>Session</h3>
     <p style="color:var(--vt-muted); font-size:14px;">Signed in as <strong>@{{ user.username }}</strong>.</p>
     <a href="{% url 'accounts:logout' %}" class="vt-btn vt-btn-danger">Log Out</a>

@@ -6,13 +6,19 @@
     <h1 style="font-size:26px;">Notification Center</h1>
     <p style="margin:0; color:var(--vt-muted);">Friend requests, room entries, messages, and birthday celebrations.</p>
   </div>
-  {% if unread_notifications %}
-    <form method="post" action="{% url 'notifications:mark_all_read' %}">
-      {% csrf_token %}
-      <button type="submit" class="vt-btn vt-btn-secondary">Mark All Read</button>
-    </form>
-  {% endif %}
+  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+    <button type="button" id="vt-enable-push-btn" class="vt-btn vt-btn-primary vt-btn-sm">
+      {% if has_push_subscription %}🔔 Push Enabled{% else %}🔔 Enable Push Alerts{% endif %}
+    </button>
+    {% if unread_notifications %}
+      <form method="post" action="{% url 'notifications:mark_all_read' %}">
+        {% csrf_token %}
+        <button type="submit" class="vt-btn vt-btn-secondary vt-btn-sm">Mark All Read</button>
+      </form>
+    {% endif %}
+  </div>
 </div>
+<div id="vt-push-status" style="font-size:12px; color:var(--vt-muted); margin:-12px 0 14px;"></div>
 
 <div class="vt-card" style="display:flex; flex-direction:column; gap:10px;">
   {% for n in notifications_list %}
@@ -33,4 +39,53 @@
     <p style="color:var(--vt-muted); margin:0;">No notifications yet.</p>
   {% endfor %}
 </div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+  (function () {
+    const btn = document.getElementById('vt-enable-push-btn');
+    const statusEl = document.getElementById('vt-push-status');
+    const vapidKey = '{{ vapid_public_key|escapejs }}';
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = atob(base64);
+      return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
+    }
+
+    if (btn) {
+      btn.addEventListener('click', async function () {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+          statusEl.textContent = 'Web Push is not supported in this browser.';
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          statusEl.textContent = 'Notification permission was denied.';
+          return;
+        }
+        if (!vapidKey) {
+          statusEl.textContent = 'Permission granted. Server VAPID_PUBLIC_KEY must be configured in production HTTPS to register Android Web Push.';
+          return;
+        }
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidKey),
+        });
+        const res = await fetch('{% url "notifications:push_subscribe" %}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+          body: JSON.stringify(sub.toJSON()),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          btn.textContent = '🔔 Push Enabled';
+          statusEl.textContent = 'Push notifications registered for this device.';
+        }
+      });
+    }
+  })();
+</script>
 {% endblock %}

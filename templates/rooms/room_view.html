@@ -474,23 +474,38 @@
     }
   });
 
-  // Mobile Bottom Sheet Toggle & Swipe Gestures
+  // Mobile Bottom Sheet Toggle, Swipe Gestures & Android Back-button handling
   const sheetPanel = document.getElementById('vt-room-chat-panel');
   const sheetHandle = document.getElementById('vt-sheet-handle');
   let touchStartY = 0;
+
+  function setSheetOpen(open) {
+    const wasOpen = sheetPanel.classList.contains('sheet-open');
+    if (open && !wasOpen) {
+      sheetPanel.classList.add('sheet-open');
+      document.getElementById('vt-sheet-unread').style.display = 'none';
+      if (window.innerWidth < 768) {
+        history.pushState({ vtSheetOpen: true }, '');
+      }
+    } else if (!open && wasOpen) {
+      sheetPanel.classList.remove('sheet-open');
+    }
+  }
+
+  window.addEventListener('popstate', () => {
+    if (sheetPanel.classList.contains('sheet-open')) {
+      sheetPanel.classList.remove('sheet-open');
+    }
+  });
+
   sheetHandle.addEventListener('click', () => {
-    sheetPanel.classList.toggle('sheet-open');
-    document.getElementById('vt-sheet-unread').style.display = 'none';
+    setSheetOpen(!sheetPanel.classList.contains('sheet-open'));
   });
   sheetHandle.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].clientY; }, { passive: true });
   sheetHandle.addEventListener('touchend', (e) => {
     const dy = e.changedTouches[0].clientY - touchStartY;
-    if (dy < -25) {
-      sheetPanel.classList.add('sheet-open');
-      document.getElementById('vt-sheet-unread').style.display = 'none';
-    } else if (dy > 25) {
-      sheetPanel.classList.remove('sheet-open');
-    }
+    if (dy < -25) setSheetOpen(true);
+    else if (dy > 25) setSheetOpen(false);
   }, { passive: true });
 
   window.switchRoomTab = function (tabName, btn) {

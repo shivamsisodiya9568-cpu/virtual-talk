@@ -10,6 +10,7 @@ from config.asgi import application
 from friends.models import Block, FriendRequest, Friendship
 from messaging.consumers import ChatConsumer
 from messaging.models import Conversation, Message, RoomChatMessage, RoomNote
+from notifications.models import PushSubscription
 from rooms.consumers import RoomConsumer
 
 
@@ -182,6 +183,53 @@ class VirtualTalkCoreTests(TestCase):
         self.assertEqual(resp2.status_code, 200)
         self.u1.virtual_room.refresh_from_db()
         self.assertEqual(self.u1.virtual_room.theme, 'sunset_loft')
+
+    def test_pwa_manifest_service_worker_offline_and_push_api(self):
+        c = Client(HTTP_HOST='localhost')
+        # Manifest
+        m_resp = c.get(reverse('core:manifest'))
+        self.assertEqual(m_resp.status_code, 200)
+        self.assertIn('application/manifest+json', m_resp['Content-Type'])
+        manifest = json.loads(m_resp.content.decode('utf-8'))
+        self.assertEqual(manifest['name'], 'Virtual Talk')
+        self.assertEqual(manifest['display'], 'standalone')
+        sizes = {ic['sizes'] for ic in manifest['icons']}
+        self.assertIn('192x192', sizes)
+        self.assertIn('512x512', sizes)
+
+        # Service worker
+        sw_resp = c.get(reverse('core:service_worker'))
+        self.assertEqual(sw_resp.status_code, 200)
+        self.assertEqual(sw_resp['Service-Worker-Allowed'], '/')
+        self.assertIn(b'/messages/', sw_resp.content)
+
+        # Offline fallback
+        off_resp = c.get(reverse('core:offline'))
+        self.assertEqual(off_resp.status_code, 200)
+
+        # Push subscription endpoints
+        c.login(username='alice', password='Password123!')
+        vapid_resp = c.get(reverse('notifications:push_vapid_key'))
+        self.assertEqual(vapid_resp.status_code, 200)
+
+        sub_resp = c.post(
+            reverse('notifications:push_subscribe'),
+            data=json.dumps({
+                'endpoint': 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+                'keys': {'p256dh': 'test_p256dh_key', 'auth': 'test_auth_key'},
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(sub_resp.status_code, 200)
+        self.assertTrue(PushSubscription.objects.filter(user=self.u1).exists())
+
+        unsub_resp = c.post(
+            reverse('notifications:push_unsubscribe'),
+            data=json.dumps({'endpoint': 'https://fcm.googleapis.com/fcm/send/test-sub-123'}),
+            content_type='application/json',
+        )
+        self.assertEqual(unsub_resp.status_code, 200)
+        self.assertFalse(PushSubscription.objects.filter(user=self.u1).exists())
 
 
 class VirtualTalkWebSocketTests(TransactionTestCase):

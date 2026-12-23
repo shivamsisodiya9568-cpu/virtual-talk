@@ -4,14 +4,11 @@
 {% block public_content %}
 <div style="min-height:100vh; display:flex; flex-direction:column;">
   <header style="max-width:1280px; width:100%; margin:0 auto; padding:24px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
-    <a href="{% url 'core:landing' %}" style="display:flex; align-items:center; gap:12px;">
-      <div class="vt-logo-mark">VT</div>
-      <div>
-        <span class="vt-logo-text">Virtual Talk</span>
-        <span class="vt-logo-sub">Beyond Chat. Into a World.</span>
-      </div>
+    <a href="{% url 'core:landing' %}" style="display:flex; align-items:center;">
+      <img src="{% static 'icons/vt-logo-full.svg' %}" alt="Virtual Talk — Beyond Chat. Into a World." class="vt-logo-img" />
     </a>
     <nav style="display:flex; gap:10px; align-items:center;">
+      <button type="button" data-vt-install-btn onclick="vtPromptInstall()" class="vt-btn vt-btn-secondary vt-btn-sm" style="display:none;">📲 Install App</button>
       <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-ghost">Log in</a>
       <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Create Account</a>
     </nav>

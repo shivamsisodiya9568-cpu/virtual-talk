@@ -117,3 +117,18 @@ def discover_view(request):
 @login_required
 def settings_view(request):
     return render(request, 'core/settings.html')
+
+
+def manifest_view(request):
+    return render(request, 'pwa/manifest.json', content_type='application/manifest+json')
+
+
+def service_worker_view(request):
+    resp = render(request, 'pwa/sw.js', content_type='application/javascript')
+    resp['Service-Worker-Allowed'] = '/'
+    resp['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    return resp
+
+
+def offline_view(request):
+    return render(request, 'core/offline.html')

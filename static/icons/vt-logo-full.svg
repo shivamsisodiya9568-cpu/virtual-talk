@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 88" fill="none">
+  <defs>
+    <linearGradient id="vtFullGrad" x1="8" y1="8" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="45%" stop-color="#438BFF"/>
+      <stop offset="80%" stop-color="#7657FF"/>
+      <stop offset="100%" stop-color="#D65BFF"/>
+    </linearGradient>
+    <linearGradient id="vtTextGrad" x1="96" y1="18" x2="320" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5F4FF"/>
+      <stop offset="65%" stop-color="#C7D2FE"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="6" width="76" height="76" rx="20" fill="#11152B" stroke="url(#vtFullGrad)" stroke-width="2.5"/>
+  <path d="M20 25C20 21.134 23.134 18 27 18H57C60.866 18 64 21.134 64 25V51C64 54.866 60.866 58 57 58H37L24 68.5C22.8 69.5 21 68.6 21 67V58H27C23.134 58 20 54.866 20 51V25Z" fill="url(#vtFullGrad)"/>
+  <path d="M29 31L35.5 47L42 31M46 31H56M51 31V47" stroke="#F5F4FF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="96" y="45" fill="url(#vtTextGrad)" font-family="Poppins, Inter, sans-serif" font-size="29" font-weight="700" letter-spacing="-0.5">Virtual Talk</text>
+  <text x="97" y="67" fill="#A5A8C3" font-family="Inter, sans-serif" font-size="11.5" font-weight="500" letter-spacing="1.4">BEYOND CHAT. INTO A WORLD.</text>
+</svg>
