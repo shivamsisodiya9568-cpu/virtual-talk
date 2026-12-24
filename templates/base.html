@@ -91,9 +91,50 @@
           </div>
         </div>
       </div>
-      <a href="{% url 'accounts:logout' %}" class="vt-btn vt-btn-ghost vt-btn-sm" style="width:100%; margin-top:10px;">Log out</a>
+      <div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">
+        <a href="{% url 'accounts:add_account' %}" class="vt-btn vt-btn-secondary vt-btn-sm" style="width:100%;">+ Add New Account</a>
+        <div style="display:flex; gap:6px;">
+          <a href="{% url 'accounts:switch_account' %}" class="vt-btn vt-btn-ghost vt-btn-sm" style="flex:1; padding:6px 8px; font-size:12px;">Switch</a>
+          <a href="{% url 'accounts:logout' %}" class="vt-btn vt-btn-danger vt-btn-sm" style="flex:1; padding:6px 8px; font-size:12px;">Log out</a>
+        </div>
+      </div>
     </div>
   </aside>
+
+  <header class="vt-mobile-topbar" aria-label="Mobile account header">
+    <a href="{% url 'core:dashboard' %}" style="display:flex; align-items:center; gap:9px; color:var(--vt-text);">
+      <img src="{% static 'icons/vt-icon.svg' %}" alt="Virtual Talk" style="width:32px; height:32px; border-radius:9px;" />
+      <span class="vt-logo-text" style="font-size:15px;">Virtual Talk</span>
+    </a>
+    <div class="vt-account-menu">
+      <button type="button" class="vt-account-menu-btn" id="vt-mobile-account-btn" aria-expanded="false" aria-haspopup="true">
+        <div class="vt-avatar vt-avatar-sm" style="width:28px; height:28px; font-size:11px;">
+          {% if user.avatar_image %}
+            <img src="{{ user.avatar_image.url }}" alt="{{ user.get_display_name }}" />
+          {% else %}
+            {{ user.initials }}
+          {% endif %}
+        </div>
+        <span style="max-width:96px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ user.get_display_name }}</span>
+        <span style="font-size:10px; opacity:0.7;">▾</span>
+      </button>
+      <div class="vt-account-dropdown" id="vt-mobile-account-dropdown" role="menu">
+        <div style="padding:6px 12px 8px;">
+          <div style="font-weight:700; font-size:13px;">{{ user.get_display_name }}</div>
+          <div style="font-size:11px; color:var(--vt-muted);">@{{ user.username }}</div>
+        </div>
+        <div class="vt-account-divider"></div>
+        <a href="{% url 'accounts:profile' %}" role="menuitem">🪪 My Profile</a>
+        <a href="{% url 'accounts:avatar_customizer' %}" role="menuitem">✨ Avatar Studio</a>
+        <a href="{% url 'core:discover' %}" role="menuitem">🧭 Discover</a>
+        <a href="{% url 'core:settings' %}" role="menuitem">⚙️ Settings</a>
+        <div class="vt-account-divider"></div>
+        <a href="{% url 'accounts:add_account' %}" role="menuitem">➕ Add New Account</a>
+        <a href="{% url 'accounts:switch_account' %}" role="menuitem">🔄 Switch Account</a>
+        <a href="{% url 'accounts:logout' %}" role="menuitem" class="vt-danger-link">🚪 Log Out</a>
+      </div>
+    </div>
+  </header>
 
   <main class="vt-main">
     {% if messages %}
@@ -145,6 +186,21 @@
       };
     }
     connectNotifWs();
+    const accBtn = document.getElementById('vt-mobile-account-btn');
+    const accMenu = document.getElementById('vt-mobile-account-dropdown');
+    if (accBtn && accMenu) {
+      accBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const isOpen = accMenu.classList.toggle('open');
+        accBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+      document.addEventListener('click', function (e) {
+        if (!accMenu.contains(e.target) && !accBtn.contains(e.target)) {
+          accMenu.classList.remove('open');
+          accBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
   })();
 </script>
 {% else %}

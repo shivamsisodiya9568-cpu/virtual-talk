@@ -105,6 +105,22 @@ def logout_view(request):
 
 
 @login_required
+def add_account_view(request):
+    """Log out of current session and go straight to Create Account."""
+    User.objects.filter(pk=request.user.pk).update(is_online=False)
+    logout(request)
+    return redirect('accounts:signup')
+
+
+@login_required
+def switch_account_view(request):
+    """Log out of current session and go straight to Login."""
+    User.objects.filter(pk=request.user.pk).update(is_online=False)
+    logout(request)
+    return redirect('accounts:login')
+
+
+@login_required
 def profile_view(request, username=None):
     from friends.models import Block, Friendship, FriendRequest
 

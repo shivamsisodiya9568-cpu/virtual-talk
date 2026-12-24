@@ -8,6 +8,8 @@ urlpatterns = [
     path('signup/', views.signup_view, name='signup'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
+    path('add-account/', views.add_account_view, name='add_account'),
+    path('switch-account/', views.switch_account_view, name='switch_account'),
     path(
         'password-reset/',
         auth_views.PasswordResetView.as_view(

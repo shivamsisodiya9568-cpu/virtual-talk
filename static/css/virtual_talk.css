@@ -799,6 +799,93 @@ select.vt-input option {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Mobile Topbar & Account Menu */
+.vt-mobile-topbar {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: 48;
+  background: rgba(11, 14, 30, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--vt-border);
+  padding: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vt-account-menu {
+  position: relative;
+}
+
+.vt-account-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--vt-border);
+  border-radius: 999px;
+  padding: 4px 10px 4px 4px;
+  color: var(--vt-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vt-account-dropdown {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 220px;
+  background: var(--vt-glass-strong);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--vt-border-glow);
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: var(--vt-shadow);
+  z-index: 80;
+}
+
+.vt-account-dropdown.open {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vt-account-dropdown a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vt-text);
+  transition: background 0.15s ease;
+}
+
+.vt-account-dropdown a:hover {
+  background: rgba(118, 87, 255, 0.16);
+}
+
+.vt-account-dropdown a.vt-danger-link {
+  color: #FF8FA3;
+}
+
+.vt-account-dropdown a.vt-danger-link:hover {
+  background: rgba(255, 92, 119, 0.16);
+}
+
+.vt-account-divider {
+  height: 1px;
+  background: var(--vt-border);
+  margin: 4px 0;
+}
+
 /* Mobile Nav */
 .vt-mobile-nav {
   display: none;
@@ -896,8 +983,10 @@ select.vt-input option {
 
 @media (max-width: 1023px) {
   .vt-sidebar { display: none; }
+  .vt-mobile-topbar { display: flex; }
   .vt-mobile-nav { display: flex; }
-  .vt-main { padding: 16px 16px 86px; }
+  .vt-shell { flex-direction: column; }
+  .vt-main { padding: 14px 16px 86px; }
   .vt-grid-dash, .vt-grid-3, .vt-chat-shell { grid-template-columns: 1fr; }
   .vt-chat-list { max-height: 220px; border-right: none; border-bottom: 1px solid var(--vt-border); }
   .vt-room-workspace { grid-template-columns: minmax(0, 1fr) 300px; }

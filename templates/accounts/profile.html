@@ -30,6 +30,9 @@
         <a href="{% url 'accounts:profile_edit' %}" class="vt-btn vt-btn-secondary">Edit Profile</a>
         <a href="{% url 'accounts:avatar_customizer' %}" class="vt-btn vt-btn-primary">Customize 3D Avatar</a>
         <a href="{% url 'accounts:invites' %}" class="vt-btn vt-btn-ghost">Invite Codes</a>
+        <a href="{% url 'accounts:add_account' %}" class="vt-btn vt-btn-secondary">+ Add New Account</a>
+        <a href="{% url 'accounts:switch_account' %}" class="vt-btn vt-btn-ghost">Switch Account</a>
+        <a href="{% url 'accounts:logout' %}" class="vt-btn vt-btn-danger">Log Out</a>
       {% elif is_friend %}
         <a href="{% url 'rooms:visit' profile_user.username %}" class="vt-btn vt-btn-primary">Visit 3D Room</a>
         <a href="{% url 'messaging:chat' profile_user.username %}" class="vt-btn vt-btn-secondary">Message</a>

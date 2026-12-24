@@ -33,9 +33,13 @@
     </div>
   </div>
   <div class="vt-card">
-    <h3>Session</h3>
-    <p style="color:var(--vt-muted); font-size:14px;">Signed in as <strong>@{{ user.username }}</strong>.</p>
-    <a href="{% url 'accounts:logout' %}" class="vt-btn vt-btn-danger">Log Out</a>
+    <h3>Account &amp; Session</h3>
+    <p style="color:var(--vt-muted); font-size:14px;">Signed in as <strong>@{{ user.username }}</strong>. Add a new account, switch accounts, or log out.</p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <a href="{% url 'accounts:add_account' %}" class="vt-btn vt-btn-secondary">+ Add New Account</a>
+      <a href="{% url 'accounts:switch_account' %}" class="vt-btn vt-btn-ghost">Switch Account</a>
+      <a href="{% url 'accounts:logout' %}" class="vt-btn vt-btn-danger">Log Out</a>
+    </div>
   </div>
 </div>
 {% endblock %}

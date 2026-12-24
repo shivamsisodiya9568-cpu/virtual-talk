@@ -231,6 +231,30 @@ class VirtualTalkCoreTests(TestCase):
         self.assertEqual(unsub_resp.status_code, 200)
         self.assertFalse(PushSubscription.objects.filter(user=self.u1).exists())
 
+    def test_add_account_and_switch_account_flows(self):
+        c = Client(HTTP_HOST='localhost')
+        c.login(username='alice', password='Password123!')
+
+        # Dashboard renders Log Out & Add New Account links
+        dash = c.get(reverse('core:dashboard'))
+        self.assertEqual(dash.status_code, 200)
+        self.assertContains(dash, reverse('accounts:logout'))
+        self.assertContains(dash, reverse('accounts:add_account'))
+        self.assertContains(dash, reverse('accounts:switch_account'))
+
+        # Add New Account logs out and redirects to signup
+        r_add = c.get(reverse('accounts:add_account'))
+        self.assertRedirects(r_add, reverse('accounts:signup'))
+        self.u1.refresh_from_db()
+        self.assertFalse(self.u1.is_online)
+
+        # Switch Account logs out and redirects to login
+        c.login(username='alice', password='Password123!')
+        r_sw = c.get(reverse('accounts:switch_account'))
+        self.assertRedirects(r_sw, reverse('accounts:login'))
+        self.u1.refresh_from_db()
+        self.assertFalse(self.u1.is_online)
+
 
 class VirtualTalkWebSocketTests(TransactionTestCase):
     async def test_chat_and_room_websocket_persistence_and_permissions(self):
