@@ -14,65 +14,89 @@
     </nav>
   </header>
 
-  <section class="vt-hero-wrap">
+  <section class="vt-hero-wrap" data-vt-globe-host>
     <div>
-      <span class="vt-pill vt-pill-warm" style="margin-bottom:20px;">Spatial Social Presence</span>
+      <span class="vt-pill vt-pill-warm" style="margin-bottom:20px;">
+        <span class="vt-status-dot vt-status-online" style="margin-right:2px;"></span>
+        Spatial Social Presence
+      </span>
       <h1 style="font-size:clamp(38px, 5.2vw, 64px); line-height:1.03; margin-bottom:18px; font-weight:600; letter-spacing:-0.038em;">
-        Beyond chat.<br><span class="vt-gradient-text">Into your space.</span>
+        Beyond chat.<br><span class="vt-gradient-text">Into a living world.</span>
       </h1>
-      <p style="font-size:17px; color:var(--vt-muted); margin-bottom:30px; max-width:500px; line-height:1.58;">
-        Step into serene, Japandi-inspired 3D lounges with expressive human avatars, fluid real-time messaging, and private spaces designed for real connection.
+      <p style="font-size:17px; color:var(--vt-muted); margin-bottom:28px; max-width:500px; line-height:1.58;">
+        Connect across distance in serene, Japandi-inspired 3D lounges with fluid real-time messaging, interactive memories, and private friend-only spaces.
       </p>
-      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:34px;">
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:32px;">
         <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Create Account</a>
         <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-secondary">Sign In</a>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; max-width:520px;">
-        <div class="vt-card-soft" style="padding:13px 15px;">
-          <div style="font-weight:600; font-size:13.5px; color:var(--vt-text);">3D Lounges</div>
-          <div style="font-size:12px; color:var(--vt-muted); margin-top:2px;">Warm Japandi interiors</div>
+      <div class="vt-hero-metrics">
+        <div class="vt-hero-metric">
+          <div class="vt-hero-metric-val">Real-Time</div>
+          <div class="vt-hero-metric-lbl">WebSocket sync</div>
         </div>
-        <div class="vt-card-soft" style="padding:13px 15px;">
-          <div style="font-weight:600; font-size:13.5px; color:var(--vt-text);">Fluid Chat</div>
-          <div style="font-size:12px; color:var(--vt-muted); margin-top:2px;">Reactions, replies &amp; seen</div>
+        <div class="vt-hero-metric">
+          <div class="vt-hero-metric-val">3D Lounges</div>
+          <div class="vt-hero-metric-lbl">Private friend rooms</div>
         </div>
-        <div class="vt-card-soft" style="padding:13px 15px;">
-          <div style="font-weight:600; font-size:13.5px; color:var(--vt-text);">Private Circles</div>
-          <div style="font-size:12px; color:var(--vt-muted); margin-top:2px;">Friends-only access</div>
+        <div class="vt-hero-metric">
+          <div class="vt-hero-metric-val">Persistent</div>
+          <div class="vt-hero-metric-lbl">Delivered &amp; seen</div>
         </div>
       </div>
     </div>
 
-    <div class="vt-hero-3d-stage" id="vt-landing-3d" aria-label="Interactive 3D Virtual Talk Typography">
+    <div class="vt-hero-globe-stage" aria-label="Interactive global connection globe">
+      <canvas id="vt-hero-globe" aria-hidden="true"></canvas>
       <div class="vt-hero-3d-badge">
-        <span class="vt-pill">Move cursor to orbit light</span>
-        <span class="vt-pill vt-pill-warm">WebGL 3D</span>
+        <span class="vt-pill">Move cursor to tilt globe</span>
+        <span class="vt-pill vt-pill-warm">Live Arcs</span>
       </div>
     </div>
   </section>
 
   <section style="max-width:1280px; width:100%; margin:0 auto 76px; padding:0 8px;">
+    <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:18px; flex-wrap:wrap;">
+      <div>
+        <div style="font-size:11.5px; font-weight:600; color:var(--vt-cyan); letter-spacing:0.08em; text-transform:uppercase;">Interactive Surface</div>
+        <h2 style="font-size:clamp(24px, 3vw, 32px); margin:4px 0 0;">Designed to feel alive.</h2>
+      </div>
+      <span style="font-size:12.5px; color:var(--vt-dim);">Move your cursor across any card to ripple</span>
+    </div>
+
     <div class="vt-grid vt-grid-3">
-      <div class="vt-card vt-card-interactive">
-        <div style="font-size:11.5px; font-weight:600; color:var(--vt-cyan); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:10px;">01 &bull; Architecture</div>
-        <h3 style="font-size:19px; margin-bottom:8px;">Calm, Cinematic Rooms</h3>
-        <p style="margin:0; font-size:14px; color:var(--vt-muted); line-height:1.58;">Curved bouclé sofas, travertine tables, warm oak slats, and soft natural shadows crafted to feel like a real place to linger.</p>
+      <div class="vt-ripple-card" data-vt-ripple data-ripple-theme="lounge">
+        <div class="vt-ripple-scrim"></div>
+        <div class="vt-ripple-content">
+          <div style="font-size:11px; font-weight:600; color:var(--vt-warm); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:6px;">01 &bull; Architecture</div>
+          <h3 style="font-size:20px; margin-bottom:6px;">Calm, Cinematic Rooms</h3>
+          <p style="margin:0; font-size:13.5px; color:rgba(245,245,247,0.82); line-height:1.52;">Rounded bouclé sofas, fluted travertine tables, warm oak slats, and pleated linen curtains.</p>
+        </div>
       </div>
-      <div class="vt-card vt-card-interactive">
-        <div style="font-size:11.5px; font-weight:600; color:var(--vt-blue); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:10px;">02 &bull; Messaging</div>
-        <h3 style="font-size:19px; margin-bottom:8px;">Instant &amp; Persistent</h3>
-        <p style="margin:0; font-size:14px; color:var(--vt-muted); line-height:1.58;">Real-time WebSocket chat with double-tap reactions, threaded replies, edits, unsend, and genuine delivered &amp; seen receipts.</p>
+
+      <div class="vt-ripple-card" data-vt-ripple data-ripple-theme="chat">
+        <div class="vt-ripple-scrim"></div>
+        <div class="vt-ripple-content">
+          <div style="font-size:11px; font-weight:600; color:var(--vt-cyan); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:6px;">02 &bull; Messaging</div>
+          <h3 style="font-size:20px; margin-bottom:6px;">Instant &amp; Persistent</h3>
+          <p style="margin:0; font-size:13.5px; color:rgba(245,245,247,0.82); line-height:1.52;">Double-tap reactions, threaded replies, edits, unsend, and genuine delivered &amp; seen receipts.</p>
+        </div>
       </div>
-      <div class="vt-card vt-card-interactive">
-        <div style="font-size:11.5px; font-weight:600; color:var(--vt-purple); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:10px;">03 &bull; Together</div>
-        <h3 style="font-size:19px; margin-bottom:8px;">Draw, Sit &amp; Unwind</h3>
-        <p style="margin:0; font-size:14px; color:var(--vt-muted); line-height:1.58;">Walk beside friends, take a seat on the sofa, sketch on a shared canvas, or leave quiet notes when someone is offline.</p>
+
+      <div class="vt-ripple-card" data-vt-ripple data-ripple-theme="moments">
+        <div class="vt-ripple-scrim"></div>
+        <div class="vt-ripple-content">
+          <div style="font-size:11px; font-weight:600; color:var(--vt-purple); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:6px;">03 &bull; Together</div>
+          <h3 style="font-size:20px; margin-bottom:6px;">Draw, Sit &amp; Unwind</h3>
+          <p style="margin:0; font-size:13.5px; color:rgba(245,245,247,0.82); line-height:1.52;">Sit on the sofa together, sketch on a live canvas, or leave quiet notes for offline friends.</p>
+        </div>
       </div>
     </div>
   </section>
 </div>
 {% endblock %}
 {% block extra_scripts %}
-<script type="module" src="{% static 'js/vt_landing_3d.js' %}"></script>
+<script src="{% static 'js/vt_hero_globe.js' %}"></script>
+<script src="{% static 'js/vt_image_ripple.js' %}"></script>
 {% endblock %}
