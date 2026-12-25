@@ -48,16 +48,34 @@
       <div class="vt-canvas-overlay">
         <div class="vt-overlay-chip" id="proximity-chip">Click floor or use WASD to walk</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-          <button type="button" id="follow-cam-btn" class="vt-overlay-chip" style="cursor:pointer;" onclick="toggleFollowCam()">🎥 Follow: Off</button>
-          <button type="button" id="quality-btn" class="vt-overlay-chip" style="cursor:pointer;" onclick="toggleQuality()">⚡ Quality: Auto</button>
-          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sitOnSofa()">🛋️ Sit</button>
-          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="setAvatarAnim('idle')">🧍 Idle</button>
-          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="setAvatarAnim('dance')">💃 Dance</button>
-          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sendEmote('👋', 'wave')">👋 Wave</button>
-          <button type="button" class="vt-overlay-chip" style="cursor:pointer;" onclick="sendEmote('❤️', 'heart')">❤️</button>
+          <button type="button" id="follow-cam-btn" class="vt-overlay-chip" style="cursor:pointer;" onclick="toggleFollowCam()">Follow: Off</button>
+          <button type="button" id="quality-btn" class="vt-overlay-chip" style="cursor:pointer;" onclick="toggleQuality()">Quality: Auto</button>
         </div>
       </div>
       <div id="vt-room-canvas" style="width:100%; height:100%;"></div>
+
+      <!-- Floating Photo Dock Room Control Bar -->
+      <div class="vt-room-bottom-dock">
+        <div class="vt-pd vt-pd-center" data-vt-photo-dock data-size="44" data-magnify="1.45" data-reach="108" style="min-height:66px; padding-top:20px; padding-bottom:0;">
+          <div class="vt-pd-bar" role="toolbar" aria-label="Avatar actions" style="padding:6px; gap:7px; border-radius:18px;">
+            <button type="button" class="vt-pd-tile" aria-label="Sit on sofa" onclick="sitOnSofa()" style="background:rgba(255,255,255,0.12); font-size:18px;">
+              <span>🛋️</span><span class="vt-pd-label">Sit</span>
+            </button>
+            <button type="button" class="vt-pd-tile" aria-label="Idle stance" onclick="setAvatarAnim('idle')" style="background:rgba(255,255,255,0.12); font-size:18px;">
+              <span>🧍</span><span class="vt-pd-label">Idle</span>
+            </button>
+            <button type="button" class="vt-pd-tile" aria-label="Wave hello" onclick="sendEmote('👋', 'wave')" style="background:rgba(102,167,255,0.28); font-size:18px;">
+              <span>👋</span><span class="vt-pd-label">Wave</span>
+            </button>
+            <button type="button" class="vt-pd-tile" aria-label="Send heart" onclick="sendEmote('❤️', 'heart')" style="background:rgba(255,107,129,0.26); font-size:18px;">
+              <span>❤️</span><span class="vt-pd-label">Heart</span>
+            </button>
+            <button type="button" class="vt-pd-tile" aria-label="Dance" onclick="setAvatarAnim('dance')" style="background:rgba(139,117,255,0.28); font-size:18px;">
+              <span>💃</span><span class="vt-pd-label">Dance</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Collapsible Social Extras below the 3D viewport (Shared Drawing Board, Memories, Quizzes) -->
@@ -538,19 +556,23 @@
     if (isSilent) room3d.showChatBubble(MY_USER_ID, '🎧 Silent Hangout');
   });
 
-  let isHighQuality = window.innerWidth >= 768;
+  const QUALITY_TIERS = ['high', 'balanced', 'low'];
+  const QUALITY_LABELS = { high: 'Quality: High', balanced: 'Quality: Balanced', low: 'Quality: Low' };
+  let qualityIdx = window.innerWidth < 768 ? 1 : 0;
   window.toggleQuality = function () {
-    isHighQuality = !isHighQuality;
-    room3d.setQualityTier(isHighQuality);
-    document.getElementById('quality-btn').textContent = isHighQuality ? '⚡ Quality: High' : '⚡ Quality: Perf';
+    qualityIdx = (qualityIdx + 1) % QUALITY_TIERS.length;
+    const tier = QUALITY_TIERS[qualityIdx];
+    room3d.setQualityTier(tier);
+    document.getElementById('quality-btn').textContent = QUALITY_LABELS[tier];
   };
+  document.getElementById('quality-btn').textContent = QUALITY_LABELS[QUALITY_TIERS[qualityIdx]];
   window.sitOnSofa = function () { room3d.sitOnNearestSofa(); };
 
   let isFollowing = false;
   window.toggleFollowCam = function () {
     isFollowing = !isFollowing;
     room3d.setFollowCamera(isFollowing);
-    document.getElementById('follow-cam-btn').textContent = isFollowing ? '🎥 Follow: On' : '🎥 Follow: Off';
+    document.getElementById('follow-cam-btn').textContent = isFollowing ? 'Follow: On' : 'Follow: Off';
   };
 
   window.setAvatarAnim = function (anim) {

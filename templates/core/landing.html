@@ -2,72 +2,72 @@
 {% load static %}
 {% block title %}Virtual Talk — Beyond Chat. Into a World.{% endblock %}
 {% block public_content %}
-<div style="min-height:100vh; display:flex; flex-direction:column;">
-  <header style="max-width:1280px; width:100%; margin:0 auto; padding:24px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+<div style="min-height:100vh; display:flex; flex-direction:column; padding:0 16px;">
+  <header class="vt-public-header">
     <a href="{% url 'core:landing' %}" style="display:flex; align-items:center;">
       <img src="{% static 'icons/vt-logo-full.svg' %}" alt="Virtual Talk — Beyond Chat. Into a World." class="vt-logo-img" />
     </a>
-    <nav style="display:flex; gap:10px; align-items:center;">
-      <button type="button" data-vt-install-btn onclick="vtPromptInstall()" class="vt-btn vt-btn-secondary vt-btn-sm" style="display:none;">📲 Install App</button>
-      <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-ghost">Log in</a>
-      <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Create Account</a>
+    <nav style="display:flex; gap:8px; align-items:center;">
+      <button type="button" data-vt-install-btn onclick="vtPromptInstall()" class="vt-btn vt-btn-secondary vt-btn-sm" style="display:none;">Install App</button>
+      <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-ghost vt-btn-sm">Log in</a>
+      <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary vt-btn-sm">Get Started</a>
     </nav>
   </header>
 
   <section class="vt-hero-wrap">
     <div>
-      <span class="vt-pill vt-pill-warm" style="margin-bottom:18px;">✨ Next-Gen 3D Social Communication</span>
-      <h1 style="font-size:clamp(38px, 5vw, 58px); line-height:1.06; margin-bottom:18px; font-weight:800;">
-        Beyond Chat.<br><span class="vt-gradient-text">Into a Living World.</span>
+      <span class="vt-pill vt-pill-warm" style="margin-bottom:20px;">Spatial Social Presence</span>
+      <h1 style="font-size:clamp(38px, 5.2vw, 64px); line-height:1.03; margin-bottom:18px; font-weight:600; letter-spacing:-0.038em;">
+        Beyond chat.<br><span class="vt-gradient-text">Into your space.</span>
       </h1>
-      <p style="font-size:17px; color:var(--vt-muted); margin-bottom:30px; max-width:540px;">
-        Connect in atmospheric 3D lounges with realistic human avatars, persistent private conversations, live room chat, and shared social experiences.
+      <p style="font-size:17px; color:var(--vt-muted); margin-bottom:30px; max-width:500px; line-height:1.58;">
+        Step into serene, Japandi-inspired 3D lounges with expressive human avatars, fluid real-time messaging, and private spaces designed for real connection.
       </p>
-      <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:28px;">
-        <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Get Started Free</a>
-        <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-secondary">Sign In to Your Space</a>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:34px;">
+        <a href="{% url 'accounts:signup' %}" class="vt-btn vt-btn-primary">Create Account</a>
+        <a href="{% url 'accounts:login' %}" class="vt-btn vt-btn-secondary">Sign In</a>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; max-width:540px;">
-        <div class="vt-card-soft" style="padding:12px 14px;">
-          <div style="font-weight:700; font-size:14px;">3D Lounges</div>
-          <div style="font-size:12px; color:var(--vt-muted);">Private friend spaces</div>
+      <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; max-width:520px;">
+        <div class="vt-card-soft" style="padding:13px 15px;">
+          <div style="font-weight:600; font-size:13.5px; color:var(--vt-text);">3D Lounges</div>
+          <div style="font-size:12px; color:var(--vt-muted); margin-top:2px;">Warm Japandi interiors</div>
         </div>
-        <div class="vt-card-soft" style="padding:12px 14px;">
-          <div style="font-weight:700; font-size:14px;">Real-Time Chat</div>
-          <div style="font-size:12px; color:var(--vt-muted);">Persistent &amp; synced</div>
+        <div class="vt-card-soft" style="padding:13px 15px;">
+          <div style="font-weight:600; font-size:13.5px; color:var(--vt-text);">Fluid Chat</div>
+          <div style="font-size:12px; color:var(--vt-muted); margin-top:2px;">Reactions, replies &amp; seen</div>
         </div>
-        <div class="vt-card-soft" style="padding:12px 14px;">
-          <div style="font-weight:700; font-size:14px;">Human Avatars</div>
-          <div style="font-size:12px; color:var(--vt-muted);">Expressive &amp; animated</div>
+        <div class="vt-card-soft" style="padding:13px 15px;">
+          <div style="font-weight:600; font-size:13.5px; color:var(--vt-text);">Private Circles</div>
+          <div style="font-size:12px; color:var(--vt-muted); margin-top:2px;">Friends-only access</div>
         </div>
       </div>
     </div>
 
     <div class="vt-hero-3d-stage" id="vt-landing-3d" aria-label="Interactive 3D Virtual Talk Typography">
       <div class="vt-hero-3d-badge">
-        <span class="vt-pill">Move cursor to orbit light &amp; depth</span>
+        <span class="vt-pill">Move cursor to orbit light</span>
         <span class="vt-pill vt-pill-warm">WebGL 3D</span>
       </div>
     </div>
   </section>
 
-  <section style="max-width:1280px; width:100%; margin:0 auto 72px; padding:0 24px;">
+  <section style="max-width:1280px; width:100%; margin:0 auto 76px; padding:0 8px;">
     <div class="vt-grid vt-grid-3">
       <div class="vt-card vt-card-interactive">
-        <div class="vt-pill" style="margin-bottom:12px;">01 &bull; Spatial Presence</div>
-        <h3 style="font-size:18px;">Cinematic 3D Social Rooms</h3>
-        <p style="margin:0; font-size:14px; color:var(--vt-muted);">Invite friends into your personal 3D lounge with dynamic lighting, interactive seating, and instant friend-only permissions.</p>
+        <div style="font-size:11.5px; font-weight:600; color:var(--vt-cyan); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:10px;">01 &bull; Architecture</div>
+        <h3 style="font-size:19px; margin-bottom:8px;">Calm, Cinematic Rooms</h3>
+        <p style="margin:0; font-size:14px; color:var(--vt-muted); line-height:1.58;">Curved bouclé sofas, travertine tables, warm oak slats, and soft natural shadows crafted to feel like a real place to linger.</p>
       </div>
       <div class="vt-card vt-card-interactive">
-        <div class="vt-pill" style="margin-bottom:12px;">02 &bull; Reliable Messaging</div>
-        <h3 style="font-size:18px;">Persistent Direct &amp; Room Chat</h3>
-        <p style="margin:0; font-size:14px; color:var(--vt-muted);">Every message, emoji reaction, read receipt, and offline room note is saved securely in the database and synced via WebSockets.</p>
+        <div style="font-size:11.5px; font-weight:600; color:var(--vt-blue); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:10px;">02 &bull; Messaging</div>
+        <h3 style="font-size:19px; margin-bottom:8px;">Instant &amp; Persistent</h3>
+        <p style="margin:0; font-size:14px; color:var(--vt-muted); line-height:1.58;">Real-time WebSocket chat with double-tap reactions, threaded replies, edits, unsend, and genuine delivered &amp; seen receipts.</p>
       </div>
       <div class="vt-card vt-card-interactive">
-        <div class="vt-pill" style="margin-bottom:12px;">03 &bull; Shared Moments</div>
-        <h3 style="font-size:18px;">Draw, Play &amp; Celebrate</h3>
-        <p style="margin:0; font-size:14px; color:var(--vt-muted);">Sketch together on a live shared canvas, host group quizzes, unlock secret rooms, and celebrate friend birthdays.</p>
+        <div style="font-size:11.5px; font-weight:600; color:var(--vt-purple); letter-spacing:0.06em; text-transform:uppercase; margin-bottom:10px;">03 &bull; Together</div>
+        <h3 style="font-size:19px; margin-bottom:8px;">Draw, Sit &amp; Unwind</h3>
+        <p style="margin:0; font-size:14px; color:var(--vt-muted); line-height:1.58;">Walk beside friends, take a seat on the sofa, sketch on a shared canvas, or leave quiet notes when someone is offline.</p>
       </div>
     </div>
   </section>

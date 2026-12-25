@@ -71,6 +71,30 @@
   </div>
 {% endif %}
 
+{% if friends %}
+  <section class="vt-card" style="margin-bottom:20px; padding:16px 22px 14px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:2px;">
+      <span style="font-size:12.5px; font-weight:600; color:var(--vt-muted); letter-spacing:0.02em;">Quick Jump &mdash; Friends Dock</span>
+      <span style="font-size:11.5px; color:var(--vt-dim);">Hover to magnify &bull; Click to visit room</span>
+    </div>
+    <div class="vt-pd" data-vt-photo-dock data-size="52" data-magnify="1.62" data-reach="130">
+      <div class="vt-pd-bar" role="toolbar" aria-label="Friends quick dock">
+        {% for f in friends %}
+          <a href="{% url 'rooms:visit' f.username %}" data-vt-nav-loader="Entering {{ f.get_display_name }}'s 3D room..." class="vt-pd-tile" aria-label="{{ f.get_display_name }}" style="background:linear-gradient(145deg, {% cycle 'rgba(102,167,255,0.45),rgba(139,117,255,0.45)' 'rgba(117,227,245,0.42),rgba(102,167,255,0.42)' 'rgba(139,117,255,0.45),rgba(117,227,245,0.38)' %});">
+            {% if f.avatar_image %}
+              <img class="vt-pd-img" src="{{ f.avatar_image.url }}" alt="{{ f.get_display_name }}" draggable="false" />
+            {% else %}
+              <span>{{ f.initials }}</span>
+            {% endif %}
+            <span class="vt-pd-status {% if not f.is_recently_active %}offline{% endif %}"></span>
+            <span class="vt-pd-label">{{ f.get_display_name }}{% if f.is_recently_active %} &bull; Active{% endif %}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+
 <div class="vt-grid vt-grid-dash">
   <div style="display:flex; flex-direction:column; gap:20px;">
     <!-- Friends Online -->

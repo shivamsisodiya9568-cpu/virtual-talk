@@ -1,5 +1,5 @@
 /* Virtual Talk 2.0 Service Worker (PWA + Safe Static Caching + Web Push) */
-const CACHE_VERSION = 'vt-pwa-v3';
+const CACHE_VERSION = 'vt-pwa-v4';
 const OFFLINE_URL = '/offline/';
 
 const SAFE_PRECACHE_URLS = [
