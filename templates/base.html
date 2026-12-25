@@ -24,8 +24,31 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <script>
+    (function () {
+      try {
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var lowCpu = navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
+        var lowMem = navigator.deviceMemory && navigator.deviceMemory <= 4;
+        if (reduced || lowCpu || lowMem) {
+          document.documentElement.classList.add('vt-low-perf');
+        }
+      } catch (_) {}
+    })();
+  </script>
   <div class="vt-loader" id="vt-loader" aria-hidden="true">
-    <div class="vt-loader-ring"></div>
+    <div class="vt-loader-aura"></div>
+    <div class="vt-loader-core">
+      <div class="vt-loader-logo-wrap">
+        <div class="vt-loader-ring"></div>
+        <img src="{% static 'icons/vt-icon.svg' %}" alt="Virtual Talk" class="vt-loader-logo" />
+      </div>
+      <div class="vt-loader-brand">Virtual Talk</div>
+      <div class="vt-loader-tagline">Beyond Chat. Into a World.</div>
+      <div class="vt-loader-progress"><div class="vt-loader-progress-bar"></div></div>
+      <div class="vt-loader-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="vt-loader-status" id="vt-loader-status"></div>
+    </div>
   </div>
   <div class="vt-bg-aurora" aria-hidden="true">
     <div class="vt-orb vt-orb-1"></div>
@@ -64,7 +87,7 @@
         <span class="vt-nav-left"><span>🔔</span><span>Notifications</span></span>
         {% if unread_notifications_count %}<span class="vt-badge" id="vt-notif-badge">{{ unread_notifications_count }}</span>{% endif %}
       </a>
-      <a href="{% url 'rooms:my_room' %}" class="vt-nav-link {% if request.resolver_match.app_name == 'rooms' %}active{% endif %}">
+      <a href="{% url 'rooms:my_room' %}" data-vt-nav-loader="Loading your 3D room..." class="vt-nav-link {% if request.resolver_match.app_name == 'rooms' %}active{% endif %}">
         <span class="vt-nav-left"><span>🌌</span><span>My 3D Room</span></span>
       </a>
       <a href="{% url 'accounts:profile' %}" class="vt-nav-link {% if request.resolver_match.app_name == 'accounts' and request.resolver_match.url_name != 'invites' %}active{% endif %}">

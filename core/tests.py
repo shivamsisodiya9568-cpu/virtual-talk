@@ -282,6 +282,8 @@ class VirtualTalkWebSocketTests(TransactionTestCase):
         comm_b.scope['url_route'] = {'kwargs': {'conversation_id': str(conv.id)}}
         connected_b, _ = await comm_b.connect()
         self.assertTrue(connected_b)
+        pres = await comm_a.receive_json_from()
+        self.assertEqual(pres['event'], 'presence')
 
         await comm_a.send_json_to({'action': 'send_message', 'content': 'Hello via WS!'})
         recv_a = await comm_a.receive_json_from()
@@ -297,6 +299,7 @@ class VirtualTalkWebSocketTests(TransactionTestCase):
         self.assertEqual(receipt_a['event'], 'read_receipt')
 
         await comm_a.disconnect()
+        _ = await comm_b.receive_json_from()  # presence offline
         await comm_b.disconnect()
 
         # Room WebSocket: stranger rejected, friend persists RoomChatMessage
@@ -325,3 +328,94 @@ class VirtualTalkWebSocketTests(TransactionTestCase):
         )()
         self.assertEqual(saved_count, 1)
         await comm_room.disconnect()
+
+    async def test_instagram_chat_delivery_edit_delete_reactions_replies_and_history(self):
+        alice = await database_sync_to_async(User.objects.create_user)(
+            username='ig_alice', password='Password123!', email='iga@test.com'
+        )
+        bob = await database_sync_to_async(User.objects.create_user)(
+            username='ig_bob', password='Password123!', email='igb@test.com'
+        )
+        await database_sync_to_async(Friendship.make_friends)(alice, bob)
+        conv = await database_sync_to_async(Conversation.get_or_create_for_users)(alice, bob)
+
+        # Alice sends a message while Bob is offline -> is_delivered=False, is_read=False
+        comm_a = WebsocketCommunicator(ChatConsumer.as_asgi(), f'/ws/chat/{conv.id}/')
+        comm_a.scope['user'] = alice
+        comm_a.scope['url_route'] = {'kwargs': {'conversation_id': str(conv.id)}}
+        await comm_a.connect()
+
+        await comm_a.send_json_to({'action': 'send_message', 'content': 'First message'})
+        msg1 = (await comm_a.receive_json_from())['message']
+        self.assertFalse(msg1['is_delivered'])
+        self.assertFalse(msg1['is_read'])
+
+        # Bob connects -> automatically triggers real delivered_receipt + presence
+        comm_b = WebsocketCommunicator(ChatConsumer.as_asgi(), f'/ws/chat/{conv.id}/')
+        comm_b.scope['user'] = bob
+        comm_b.scope['url_route'] = {'kwargs': {'conversation_id': str(conv.id)}}
+        await comm_b.connect()
+        deliv = await comm_a.receive_json_from()
+        deliv_b = await comm_b.receive_json_from()
+        self.assertEqual(deliv['event'], 'delivered_receipt')
+        self.assertEqual(deliv_b['event'], 'delivered_receipt')
+        self.assertIn(msg1['id'], deliv['message_ids'])
+        pres = await comm_a.receive_json_from()
+        self.assertEqual(pres['event'], 'presence')
+        self.assertTrue(pres['is_online'])
+
+        # Typing indicator
+        await comm_a.send_json_to({'action': 'typing', 'is_typing': True})
+        typ = await comm_b.receive_json_from()
+        self.assertEqual(typ['event'], 'typing')
+        self.assertTrue(typ['is_typing'])
+
+        # Reply to msg1
+        await comm_b.send_json_to({'action': 'send_message', 'content': 'Replying!', 'reply_to_id': msg1['id']})
+        reply_a = (await comm_a.receive_json_from())['message']
+        reply_b = (await comm_b.receive_json_from())['message']
+        self.assertEqual(reply_a['reply_to']['id'], msg1['id'])
+        self.assertEqual(reply_b['content'], 'Replying!')
+
+        # Double-tap reaction ❤️
+        await comm_b.send_json_to({'action': 'react', 'message_id': msg1['id'], 'emoji': '❤️'})
+        react_a = await comm_a.receive_json_from()
+        react_b = await comm_b.receive_json_from()
+        self.assertEqual(react_a['event'], 'reaction')
+        self.assertEqual(react_b['reactions'].get('❤️'), 1)
+
+        # Edit message by sender (Alice)
+        await comm_a.send_json_to({'action': 'edit_message', 'message_id': msg1['id'], 'content': 'Edited first'})
+        ed_a = await comm_a.receive_json_from()
+        ed_b = await comm_b.receive_json_from()
+        self.assertEqual(ed_a['event'], 'message_edited')
+        self.assertEqual(ed_b['message']['content'], 'Edited first')
+        self.assertTrue(ed_b['message']['is_edited'])
+
+        # Delete (unsend) message by sender (Alice)
+        await comm_a.send_json_to({'action': 'delete_message', 'message_id': msg1['id']})
+        del_a = await comm_a.receive_json_from()
+        del_b = await comm_b.receive_json_from()
+        self.assertEqual(del_a['event'], 'message_deleted')
+        self.assertEqual(del_b['message_id'], msg1['id'])
+
+        await comm_a.disconnect()
+        _ = await comm_b.receive_json_from()
+        await comm_b.disconnect()
+
+        # Verify history endpoint & inbox persistence after refresh
+        def check_http():
+            c = Client()
+            c.login(username='ig_bob', password='Password123!')
+            hist = c.get(reverse('messaging:history', args=['ig_alice']))
+            self.assertEqual(hist.status_code, 200)
+            payload = json.loads(hist.content.decode('utf-8'))
+            self.assertTrue(payload['ok'])
+            self.assertEqual(len(payload['messages']), 2)
+            self.assertTrue(payload['messages'][0]['is_deleted'])
+            self.assertEqual(payload['messages'][1]['content'], 'Replying!')
+            inbox_resp = c.get(reverse('messaging:chat', args=['ig_alice']))
+            self.assertEqual(inbox_resp.status_code, 200)
+            self.assertContains(inbox_resp, 'Replying!')
+
+        await database_sync_to_async(check_http)()

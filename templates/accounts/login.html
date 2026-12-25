@@ -9,7 +9,7 @@
     <h1 style="font-size:26px;">Welcome back</h1>
     <p style="color:var(--vt-muted); margin-bottom:22px;">Sign in to enter your 3D world and connect with friends.</p>
 
-    <form method="post">
+    <form method="post" data-vt-auth-form="Entering your Virtual Talk world...">
       {% csrf_token %}
       {% if form.non_field_errors %}
         <div class="vt-alert vt-alert-error" style="margin-bottom:14px;">{{ form.non_field_errors }}</div>

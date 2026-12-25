@@ -36,6 +36,8 @@ def inbox_view(request, username=None):
     active_conv = None
     active_other = None
     thread_messages = []
+    has_older_messages = False
+    PAGE_SIZE = 40
 
     if username:
         active_other = get_object_or_404(User, username=username)
@@ -43,18 +45,25 @@ def inbox_view(request, username=None):
             messages.error(request, 'You can only message accepted friends.')
             return redirect('messaging:inbox')
         active_conv = Conversation.get_or_create_for_users(request.user, active_other)
-        # Mark unread incoming messages as read
-        active_conv.messages.filter(is_read=False).exclude(sender=request.user).update(
-            is_read=True, read_at=timezone.now()
-        )
-        thread_messages = active_conv.messages.select_related('sender').prefetch_related('reactions')
     elif conv_items:
         active_conv = conv_items[0]['conversation']
         active_other = conv_items[0]['other']
-        active_conv.messages.filter(is_read=False).exclude(sender=request.user).update(
-            is_read=True, read_at=timezone.now()
+
+    if active_conv:
+        now = timezone.now()
+        active_conv.messages.filter(is_delivered=False).exclude(sender=request.user).update(
+            is_delivered=True, delivered_at=now
         )
-        thread_messages = active_conv.messages.select_related('sender').prefetch_related('reactions')
+        active_conv.messages.filter(is_read=False).exclude(sender=request.user).update(
+            is_read=True, read_at=now
+        )
+        qs = active_conv.messages.select_related('sender', 'reply_to', 'reply_to__sender').prefetch_related('reactions')
+        total_count = qs.count()
+        if total_count > PAGE_SIZE:
+            has_older_messages = True
+            thread_messages = list(qs.order_by('-id')[:PAGE_SIZE])[::-1]
+        else:
+            thread_messages = list(qs.order_by('id'))
 
     return render(request, 'messaging/inbox.html', {
         'conv_items': conv_items,
@@ -62,6 +71,35 @@ def inbox_view(request, username=None):
         'active_conv': active_conv,
         'active_other': active_other,
         'thread_messages': thread_messages,
+        'has_older_messages': has_older_messages,
+    })
+
+
+@login_required
+def message_history_view(request, username):
+    """Paginated older messages endpoint for smooth skeleton-backed history loading."""
+    target = get_object_or_404(User, username=username)
+    if not Friendship.are_friends(request.user, target) or Block.is_blocked_either_way(request.user, target):
+        return JsonResponse({'ok': False, 'error': 'Friends only'}, status=403)
+    conv = Conversation.get_or_create_for_users(request.user, target)
+    before_id = request.GET.get('before_id')
+    try:
+        limit = min(max(int(request.GET.get('limit', 30)), 1), 50)
+    except (ValueError, TypeError):
+        limit = 30
+    qs = conv.messages.select_related('sender', 'reply_to', 'reply_to__sender').prefetch_related('reactions')
+    if before_id:
+        try:
+            qs = qs.filter(id__lt=int(before_id))
+        except (ValueError, TypeError):
+            return JsonResponse({'ok': False, 'error': 'Invalid before_id'}, status=400)
+    batch = list(qs.order_by('-id')[:limit + 1])
+    has_more = len(batch) > limit
+    batch = batch[:limit][::-1]
+    return JsonResponse({
+        'ok': True,
+        'has_more': has_more,
+        'messages': [m.to_dict() for m in batch],
     })
 
 

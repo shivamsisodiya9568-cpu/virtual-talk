@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}Messages — Virtual Talk{% endblock %}
 {% block content %}
-<div class="vt-topbar">
+<div class="vt-topbar" style="margin-bottom:16px;">
   <div>
-    <h1 style="font-size:26px;">Messages</h1>
-    <p style="margin:0; color:var(--vt-muted);">Real-time private conversations with persistent history.</p>
+    <h1 style="font-size:26px; margin:0;">Messages</h1>
+    <p style="margin:2px 0 0; color:var(--vt-muted); font-size:13.5px;">Real-time private conversations with Liquid Glass fluidity.</p>
   </div>
 </div>
 
@@ -19,7 +19,9 @@
         <div style="flex:1; min-width:0;">
           <div style="font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ item.other.get_display_name }}</div>
           <div style="font-size:12px; color:var(--vt-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-            {% if item.last_message %}{{ item.last_message.content|default:"📷 Image" }}{% else %}No messages yet{% endif %}
+            {% if item.last_message %}
+              {% if item.last_message.is_deleted %}Message unsent{% else %}{{ item.last_message.content|default:"📷 Photo" }}{% endif %}
+            {% else %}No messages yet{% endif %}
           </div>
         </div>
         {% if item.unread %}<span class="vt-badge">{{ item.unread }}</span>{% endif %}
@@ -36,7 +38,7 @@
           <div style="font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ f.get_display_name }}</div>
           <div style="font-size:11px; color:var(--vt-muted);">
             <span class="vt-status-dot {% if f.is_recently_active %}vt-status-online{% else %}vt-status-offline{% endif %}"></span>
-            {% if f.is_recently_active %}Online{% else %}Offline{% endif %}
+            {{ f.last_seen_display }}
           </div>
         </div>
       </a>
@@ -47,7 +49,7 @@
 
   <section class="vt-chat-thread">
     {% if active_conv and active_other %}
-      <div style="padding:14px 20px; border-bottom:1px solid var(--vt-border); display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div class="vt-chat-header">
         <div style="display:flex; align-items:center; gap:12px; min-width:0;">
           <div class="vt-avatar vt-avatar-sm">
             {% if active_other.avatar_image %}<img src="{{ active_other.avatar_image.url }}" alt="{{ active_other.get_display_name }}" />{% else %}{{ active_other.initials }}{% endif %}
@@ -56,80 +58,114 @@
             <a href="{% url 'accounts:user_profile' active_other.username %}" style="font-weight:700; font-size:15px; color:var(--vt-text); display:block;">{{ active_other.get_display_name }}</a>
             <div id="vt-typing-indicator" style="font-size:12px; color:var(--vt-muted);">
               {% if active_other.is_recently_active %}
-                <span class="vt-status-dot vt-status-online"></span> Online
+                <span class="vt-status-dot vt-status-online"></span> Active now
               {% else %}
-                <span class="vt-status-dot vt-status-offline"></span> Offline &mdash; messages stay saved
+                <span class="vt-status-dot vt-status-offline"></span> {{ active_other.last_seen_display }}
               {% endif %}
             </div>
           </div>
         </div>
-        <a href="{% url 'rooms:visit' active_other.username %}" class="vt-btn vt-btn-secondary vt-btn-sm">Visit 3D Room</a>
+        <a href="{% url 'rooms:visit' active_other.username %}" data-vt-nav-loader="Entering {{ active_other.get_display_name }}'s 3D room..." class="vt-btn vt-btn-secondary vt-btn-sm">Visit 3D Room</a>
       </div>
 
       <div class="vt-chat-messages" id="vt-chat-messages">
+        {% if has_older_messages %}
+          <div id="vt-load-older-wrap" style="text-align:center; padding:4px 0 8px;">
+            <button type="button" id="vt-load-older-btn" class="vt-btn vt-btn-ghost vt-btn-sm" onclick="loadOlderMessages()">Load older messages</button>
+          </div>
+        {% endif %}
+
         {% for msg in thread_messages %}
-          <div class="vt-msg-row" data-msg-id="{{ msg.id }}" style="display:flex; gap:10px; align-items:flex-end; {% if msg.sender_id == user.id %}flex-direction:row-reverse;{% endif %}">
+          <div class="vt-msg-row" data-msg-id="{{ msg.id }}" data-sender-id="{{ msg.sender_id }}" data-deleted="{% if msg.is_deleted %}1{% else %}0{% endif %}" style="{% if msg.sender_id == user.id %}flex-direction:row-reverse;{% endif %}">
             <div class="vt-avatar vt-avatar-sm" style="width:30px; height:30px; font-size:11px;">
               {% if msg.sender.avatar_image %}<img src="{{ msg.sender.avatar_image.url }}" alt="{{ msg.sender.get_display_name }}" />{% else %}{{ msg.sender.initials }}{% endif %}
             </div>
-            <div class="vt-msg {% if msg.sender_id == user.id %}vt-msg-me{% else %}vt-msg-them{% endif %}" style="overflow-wrap:anywhere; word-break:break-word;">
-              <div style="font-size:11px; font-weight:700; opacity:0.8; margin-bottom:3px;">{{ msg.sender.get_display_name }}</div>
-              {% if msg.reply_to %}
-                <div style="font-size:12px; padding:6px 9px; border-radius:8px; background:rgba(0,0,0,0.22); border-left:3px solid var(--vt-magenta); margin-bottom:6px; opacity:0.9;">
-                  <strong>{{ msg.reply_to.sender.get_display_name }}:</strong> {{ msg.reply_to.content|default:"📷 Image"|truncatechars:70 }}
+            <div class="vt-msg {% if msg.sender_id == user.id %}vt-msg-me{% else %}vt-msg-them{% endif %} {% if msg.is_deleted %}vt-msg-deleted{% endif %}" style="overflow-wrap:anywhere; word-break:break-word;">
+              {% if msg.is_deleted %}
+                <div class="vt-msg-body">Message unsent</div>
+                <div class="vt-msg-meta"><span>{{ msg.created_at|date:"H:i" }}</span></div>
+              {% else %}
+                {% if msg.reply_to %}
+                  <div class="vt-msg-reply-quote" onclick="scrollToMessage({{ msg.reply_to.id }})">
+                    <strong>{{ msg.reply_to.sender.get_display_name }}:</strong>
+                    {% if msg.reply_to.is_deleted %}Message unsent{% else %}{{ msg.reply_to.content|default:"📷 Photo"|truncatechars:70 }}{% endif %}
+                  </div>
+                {% endif %}
+                {% if msg.image %}
+                  <img src="{{ msg.image.url }}" alt="Shared image" class="vt-chat-img" onclick="openLightbox('{{ msg.image.url }}', event)" style="max-width:240px; max-height:220px; border-radius:12px; display:block; margin-bottom:6px; cursor:zoom-in;" />
+                {% endif %}
+                {% if msg.content %}
+                  <div class="vt-msg-body" style="white-space:pre-wrap;">{{ msg.content }}</div>
+                {% endif %}
+                <div class="vt-msg-meta">
+                  <span>{{ msg.created_at|date:"H:i" }}</span>
+                  {% if msg.is_edited %}<span class="vt-edited-tag">(edited)</span>{% endif %}
+                  {% if msg.sender_id == user.id %}
+                    <span class="vt-read-status {% if msg.is_read %}vt-seen{% endif %}">
+                      {% if msg.is_read %}✓✓ Seen{% elif msg.is_delivered %}✓✓ Delivered{% else %}✓ Sent{% endif %}
+                    </span>
+                  {% endif %}
+                </div>
+                <div class="vt-reactions">
+                  {% for emoji, count in msg.reaction_summary.items %}
+                    <button type="button" class="vt-react-btn" onclick="sendReaction({{ msg.id }}, '{{ emoji }}', event)">{{ emoji }} {{ count }}</button>
+                  {% endfor %}
                 </div>
               {% endif %}
-              {% if msg.image %}
-                <img src="{{ msg.image.url }}" alt="Shared image" style="max-width:240px; max-height:220px; border-radius:10px; display:block; margin-bottom:6px;" />
-              {% endif %}
-              {% if msg.content %}
-                <div class="vt-msg-body" style="white-space:pre-wrap;">{{ msg.content }}</div>
-              {% endif %}
-              <div class="vt-msg-meta">
-                <span>{{ msg.created_at|date:"H:i" }}</span>
-                {% if msg.sender_id == user.id %}
-                  <span class="vt-read-status">{% if msg.is_read %}Seen{% else %}Delivered{% endif %}</span>
-                {% endif %}
-                <button type="button" onclick="setReply({{ msg.id }}, '{{ msg.sender.get_display_name|escapejs }}', '{{ msg.content|default:"Image"|truncatechars:45|escapejs }}')" style="background:none; border:none; color:inherit; cursor:pointer; font-size:11px; padding:0; opacity:0.85;">Reply</button>
-              </div>
-              <div class="vt-reactions">
-                {% for emoji, count in msg.reaction_summary.items %}
-                  <button type="button" class="vt-react-btn" onclick="sendReaction({{ msg.id }}, '{{ emoji }}')">{{ emoji }} {{ count }}</button>
-                {% endfor %}
-                <button type="button" class="vt-react-btn" onclick="sendReaction({{ msg.id }}, '❤️')" title="React ❤️">+</button>
-              </div>
             </div>
           </div>
         {% empty %}
           <div class="vt-empty-state" id="vt-empty-chat" style="margin:auto 0;">
-            <p style="margin:0;">Say hello to {{ active_other.get_display_name }}! Messages stay saved even when offline.</p>
+            <p style="margin:0;">Say hello to {{ active_other.get_display_name }}! Double-tap any message to react ❤️</p>
           </div>
         {% endfor %}
       </div>
 
-      <div id="vt-reply-bar" style="display:none; padding:8px 18px; border-top:1px solid var(--vt-border); background:rgba(118,87,255,0.12); justify-content:space-between; align-items:center; font-size:12px;">
+      <button type="button" id="vt-jump-latest" class="vt-jump-latest" onclick="jumpToLatest()">
+        <span id="vt-jump-latest-label">↓ Jump to latest</span>
+      </button>
+
+      <!-- Reply / Edit Banner -->
+      <div id="vt-reply-bar" style="display:none; padding:8px 18px; border-top:1px solid var(--vt-border); background:rgba(118,87,255,0.14); justify-content:space-between; align-items:center; font-size:12.5px;">
         <span id="vt-reply-preview" style="color:var(--vt-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
-        <button type="button" onclick="clearReply()" class="vt-btn vt-btn-ghost vt-btn-sm" style="padding:2px 8px;">&times;</button>
+        <button type="button" onclick="clearComposerMode()" class="vt-btn vt-btn-ghost vt-btn-sm" style="padding:2px 9px;">&times;</button>
       </div>
 
-      <div id="vt-emoji-bar" style="display:none; padding:8px 18px; border-top:1px solid var(--vt-border); background:rgba(9,11,24,0.65); gap:6px; flex-wrap:wrap;">
-        {% for em in "😊 😂 ❤️ 🎉 🔥 ✨ 🙌 👍 😮" %}
-          {% if em != " " %}
-            <button type="button" class="vt-react-btn" onclick="insertEmoji('{{ em }}')">{{ em }}</button>
-          {% endif %}
-        {% endfor %}
+      <!-- Attachment Preview Banner -->
+      <div id="vt-attach-bar" style="display:none; padding:8px 18px; border-top:1px solid var(--vt-border); background:rgba(67,139,255,0.12); justify-content:space-between; align-items:center; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <img id="vt-attach-thumb" src="" alt="Preview" style="width:40px; height:40px; object-fit:cover; border-radius:8px; border:1px solid var(--vt-border);" />
+          <span id="vt-attach-name" style="font-size:12px; color:var(--vt-text);"></span>
+        </div>
+        <button type="button" onclick="clearAttachment()" class="vt-btn vt-btn-ghost vt-btn-sm" style="padding:2px 9px;">&times;</button>
       </div>
 
-      <form id="vt-chat-form" method="post" action="{% url 'messaging:send_http' active_other.username %}" enctype="multipart/form-data" style="padding:12px 16px; border-top:1px solid var(--vt-border); display:flex; gap:8px; align-items:center;">
+      <!-- Animated Emoji Picker -->
+      <div id="vt-emoji-picker" class="vt-emoji-picker" role="dialog" aria-label="Emoji picker">
+        <div style="font-size:11px; font-weight:700; color:var(--vt-muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.06em;">Quick Emojis</div>
+        <div class="vt-emoji-grid">
+          {% for em in "😊 😂 ❤️ 😍 🔥 ✨ 🙌 👍 🎉 😮 😢 🙏 💜 🥳 😎 🤩 🤔 👏 💯 🚀 🌟 💬 🫶 🤝 😅 😇 🥹 💫" %}
+            {% if em != " " %}
+              <button type="button" class="vt-emoji-cell" onclick="insertEmoji('{{ em }}')">{{ em }}</button>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Premium Glass Composer -->
+      <form id="vt-chat-form" method="post" action="{% url 'messaging:send_http' active_other.username %}" enctype="multipart/form-data" class="vt-chat-composer-wrap">
         {% csrf_token %}
         <input type="hidden" id="vt-reply-to-id" name="reply_to_id" value="" />
-        <button type="button" class="vt-btn vt-btn-ghost vt-btn-sm" onclick="toggleEmojiBar()" title="Emojis">😊</button>
-        <label class="vt-btn vt-btn-ghost vt-btn-sm" title="Attach image" style="margin:0;">
-          📷
-          <input id="vt-chat-image" name="image" type="file" accept="image/*" style="display:none;" />
-        </label>
-        <input id="vt-chat-input" name="content" type="text" class="vt-input" placeholder="Write a message..." autocomplete="off" />
-        <button type="submit" class="vt-btn vt-btn-primary">Send</button>
+        <input type="hidden" id="vt-edit-msg-id" value="" />
+        <div class="vt-chat-composer">
+          <button type="button" class="vt-btn vt-btn-ghost vt-btn-sm" onclick="toggleEmojiPicker(event)" title="Emojis" style="border-radius:50%; width:36px; height:36px; padding:0;">😊</button>
+          <label class="vt-btn vt-btn-ghost vt-btn-sm" title="Attach image" style="margin:0; border-radius:50%; width:36px; height:36px; padding:0;">
+            📷
+            <input id="vt-chat-image" name="image" type="file" accept="image/*" style="display:none;" />
+          </label>
+          <textarea id="vt-chat-input" name="content" rows="1" class="vt-chat-textarea" placeholder="Message {{ active_other.get_display_name }}..." autocomplete="off"></textarea>
+          <button type="submit" id="vt-send-btn" class="vt-btn vt-btn-primary vt-send-btn" title="Send message" aria-label="Send message">➤</button>
+        </div>
       </form>
     {% else %}
       <div style="margin:auto; text-align:center; padding:30px; color:var(--vt-muted);">
@@ -139,6 +175,27 @@
     {% endif %}
   </section>
 </div>
+
+<!-- Liquid Glass Context / Long-Press Message Menu -->
+<div class="vt-msg-menu-backdrop" id="vt-msg-menu-backdrop"></div>
+<div class="vt-msg-menu" id="vt-msg-menu" role="menu">
+  <div class="vt-msg-menu-emojis">
+    {% for em in "❤️ 😂 😮 😢 🙏 🔥 👍" %}
+      {% if em != " " %}
+        <button type="button" class="vt-msg-menu-emoji" data-menu-react="{{ em }}">{{ em }}</button>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <button type="button" class="vt-msg-menu-btn" id="vt-menu-reply">↩️ Reply</button>
+  <button type="button" class="vt-msg-menu-btn" id="vt-menu-copy">📋 Copy text</button>
+  <button type="button" class="vt-msg-menu-btn" id="vt-menu-edit">✏️ Edit message</button>
+  <button type="button" class="vt-msg-menu-btn danger" id="vt-menu-delete">🗑️ Unsend</button>
+</div>
+
+<!-- Image Lightbox Modal -->
+<div class="vt-lightbox" id="vt-lightbox" onclick="closeLightbox()">
+  <img id="vt-lightbox-img" src="" alt="Full preview" onclick="event.stopPropagation()" />
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -146,36 +203,97 @@
 <script>
   const CONV_ID = {{ active_conv.id }};
   const MY_USER_ID = {{ user.id }};
+  const OTHER_USERNAME = "{{ active_other.username|escapejs }}";
   const OTHER_IS_ONLINE = {{ active_other.is_recently_active|yesno:"true,false" }};
+  const OTHER_LAST_SEEN = "{{ active_other.last_seen_display|escapejs }}";
   const SEND_HTTP_URL = "{% url 'messaging:send_http' active_other.username %}";
+  const HISTORY_URL = "{% url 'messaging:history' active_other.username %}";
   const CSRF_TOKEN = "{{ csrf_token }}";
 
   const msgBox = document.getElementById('vt-chat-messages');
   const chatInput = document.getElementById('vt-chat-input');
+  const sendBtn = document.getElementById('vt-send-btn');
   const imageInput = document.getElementById('vt-chat-image');
   const typingEl = document.getElementById('vt-typing-indicator');
-  msgBox.scrollTop = msgBox.scrollHeight;
+  const jumpBtn = document.getElementById('vt-jump-latest');
+  const jumpLabel = document.getElementById('vt-jump-latest-label');
 
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  let liveOnline = OTHER_IS_ONLINE;
+  let liveLastSeen = OTHER_LAST_SEEN;
+  let unreadWhileScrolled = 0;
+  let loadingOlder = false;
   let chatWs = null;
   let retryDelay = 1200;
 
-  function defaultPresenceHtml() {
-    return OTHER_IS_ONLINE
-      ? '<span class="vt-status-dot vt-status-online"></span> Online'
-      : '<span class="vt-status-dot vt-status-offline"></span> Offline &mdash; messages stay saved';
+  msgBox.scrollTop = msgBox.scrollHeight;
+
+  function isNearBottom() {
+    return msgBox.scrollHeight - msgBox.scrollTop - msgBox.clientHeight < 110;
   }
 
-  function renderMessageBubble(m) {
-    if (document.querySelector(`[data-msg-id="${m.id}"]`)) return;
-    const emptyEl = document.getElementById('vt-empty-chat');
-    if (emptyEl) emptyEl.remove();
+  function updateJumpButton() {
+    if (isNearBottom()) {
+      unreadWhileScrolled = 0;
+      jumpBtn.classList.remove('visible');
+    } else {
+      jumpLabel.textContent = unreadWhileScrolled > 0
+        ? `↓ ${unreadWhileScrolled} new message${unreadWhileScrolled > 1 ? 's' : ''}`
+        : '↓ Jump to latest';
+      jumpBtn.classList.add('visible');
+    }
+  }
 
+  function jumpToLatest() {
+    unreadWhileScrolled = 0;
+    msgBox.scrollTo({ top: msgBox.scrollHeight, behavior: 'smooth' });
+    jumpBtn.classList.remove('visible');
+  }
+
+  msgBox.addEventListener('scroll', () => {
+    updateJumpButton();
+    if (msgBox.scrollTop < 32 && document.getElementById('vt-load-older-btn') && !loadingOlder) {
+      loadOlderMessages();
+    }
+  }, { passive: true });
+
+  // Mobile keyboard / visualViewport handling
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      if (isNearBottom()) {
+        msgBox.scrollTop = msgBox.scrollHeight;
+      }
+    });
+  }
+
+  function defaultPresenceHtml() {
+    return liveOnline
+      ? '<span class="vt-status-dot vt-status-online"></span> Active now'
+      : `<span class="vt-status-dot vt-status-offline"></span> ${liveLastSeen}`;
+  }
+
+  function statusTextFor(m) {
+    if (m.is_read) return '✓✓ Seen';
+    if (m.is_delivered) return '✓✓ Delivered';
+    return '✓ Sent';
+  }
+
+  function renderReactionsHtml(msgId, reactions) {
+    return Object.entries(reactions || {})
+      .map(([em, cnt]) => `<button type="button" class="vt-react-btn" onclick="sendReaction(${msgId}, '${em}', event)">${em} ${cnt}</button>`)
+      .join('');
+  }
+
+  function buildMessageRow(m, animate = true) {
     const isMe = m.sender_id === MY_USER_ID;
     const row = document.createElement('div');
     row.className = 'vt-msg-row';
+    if (animate) {
+      row.classList.add(isMe ? 'vt-msg-row-enter-me' : 'vt-msg-row-enter-them');
+    }
     row.dataset.msgId = m.id;
-    row.style.cssText = `display:flex; gap:10px; align-items:flex-end; ${isMe ? 'flex-direction:row-reverse;' : ''}`;
+    row.dataset.senderId = m.sender_id;
+    row.dataset.deleted = m.is_deleted ? '1' : '0';
+    if (isMe) row.style.flexDirection = 'row-reverse';
 
     const av = document.createElement('div');
     av.className = 'vt-avatar vt-avatar-sm';
@@ -190,105 +308,315 @@
     }
 
     const bubble = document.createElement('div');
-    bubble.className = `vt-msg ${isMe ? 'vt-msg-me' : 'vt-msg-them'}`;
+    bubble.className = `vt-msg ${isMe ? 'vt-msg-me' : 'vt-msg-them'}${m.is_deleted ? ' vt-msg-deleted' : ''}`;
     bubble.style.cssText = 'overflow-wrap:anywhere; word-break:break-word;';
 
-    const nameEl = document.createElement('div');
-    nameEl.style.cssText = 'font-size:11px; font-weight:700; opacity:0.8; margin-bottom:3px;';
-    nameEl.textContent = m.sender_name;
-    bubble.appendChild(nameEl);
-
-    if (m.reply_to) {
-      const rq = document.createElement('div');
-      rq.style.cssText = 'font-size:12px; padding:6px 9px; border-radius:8px; background:rgba(0,0,0,0.22); border-left:3px solid var(--vt-magenta); margin-bottom:6px; opacity:0.9;';
-      const strong = document.createElement('strong');
-      strong.textContent = m.reply_to.sender_name + ': ';
-      rq.appendChild(strong);
-      rq.appendChild(document.createTextNode(m.reply_to.content));
-      bubble.appendChild(rq);
-    }
-
-    if (m.image_url) {
-      const pImg = document.createElement('img');
-      pImg.src = m.image_url;
-      pImg.alt = 'Shared image';
-      pImg.style.cssText = 'max-width:240px; max-height:220px; border-radius:10px; display:block; margin-bottom:6px;';
-      bubble.appendChild(pImg);
-    }
-
-    if (m.content) {
+    if (m.is_deleted) {
       const bodyEl = document.createElement('div');
       bodyEl.className = 'vt-msg-body';
-      bodyEl.style.whiteSpace = 'pre-wrap';
-      bodyEl.textContent = m.content;
+      bodyEl.textContent = 'Message unsent';
       bubble.appendChild(bodyEl);
-    }
+      const meta = document.createElement('div');
+      meta.className = 'vt-msg-meta';
+      const timeSpan = document.createElement('span');
+      timeSpan.textContent = m.created_at;
+      meta.appendChild(timeSpan);
+      bubble.appendChild(meta);
+    } else {
+      if (m.reply_to) {
+        const rq = document.createElement('div');
+        rq.className = 'vt-msg-reply-quote';
+        rq.onclick = () => scrollToMessage(m.reply_to.id);
+        const strong = document.createElement('strong');
+        strong.textContent = m.reply_to.sender_name + ': ';
+        rq.appendChild(strong);
+        rq.appendChild(document.createTextNode(m.reply_to.content));
+        bubble.appendChild(rq);
+      }
+      if (m.image_url) {
+        const pImg = document.createElement('img');
+        pImg.src = m.image_url;
+        pImg.alt = 'Shared image';
+        pImg.className = 'vt-chat-img';
+        pImg.style.cssText = 'max-width:240px; max-height:220px; border-radius:12px; display:block; margin-bottom:6px; cursor:zoom-in;';
+        pImg.onclick = (ev) => openLightbox(m.image_url, ev);
+        bubble.appendChild(pImg);
+      }
+      if (m.content) {
+        const bodyEl = document.createElement('div');
+        bodyEl.className = 'vt-msg-body';
+        bodyEl.style.whiteSpace = 'pre-wrap';
+        bodyEl.textContent = m.content;
+        bubble.appendChild(bodyEl);
+      }
+      const meta = document.createElement('div');
+      meta.className = 'vt-msg-meta';
+      const timeSpan = document.createElement('span');
+      timeSpan.textContent = m.created_at;
+      meta.appendChild(timeSpan);
+      if (m.is_edited) {
+        const ed = document.createElement('span');
+        ed.className = 'vt-edited-tag';
+        ed.textContent = '(edited)';
+        meta.appendChild(ed);
+      }
+      if (isMe) {
+        const statusSpan = document.createElement('span');
+        statusSpan.className = `vt-read-status${m.is_read ? ' vt-seen' : ''}`;
+        statusSpan.textContent = statusTextFor(m);
+        meta.appendChild(statusSpan);
+      }
+      bubble.appendChild(meta);
 
-    const meta = document.createElement('div');
-    meta.className = 'vt-msg-meta';
-    const timeSpan = document.createElement('span');
-    timeSpan.textContent = m.created_at;
-    meta.appendChild(timeSpan);
-    if (isMe) {
-      const statusSpan = document.createElement('span');
-      statusSpan.className = 'vt-read-status';
-      statusSpan.textContent = m.is_read ? 'Seen' : 'Delivered';
-      meta.appendChild(statusSpan);
+      const reactWrap = document.createElement('div');
+      reactWrap.className = 'vt-reactions';
+      reactWrap.innerHTML = renderReactionsHtml(m.id, m.reactions);
+      bubble.appendChild(reactWrap);
     }
-    const replyBtn = document.createElement('button');
-    replyBtn.type = 'button';
-    replyBtn.textContent = 'Reply';
-    replyBtn.style.cssText = 'background:none; border:none; color:inherit; cursor:pointer; font-size:11px; padding:0; opacity:0.85;';
-    replyBtn.addEventListener('click', () => setReply(m.id, m.sender_name, (m.content || 'Image').slice(0, 45)));
-    meta.appendChild(replyBtn);
-    bubble.appendChild(meta);
-
-    const reactWrap = document.createElement('div');
-    reactWrap.className = 'vt-reactions';
-    const addBtn = document.createElement('button');
-    addBtn.type = 'button';
-    addBtn.className = 'vt-react-btn';
-    addBtn.textContent = '+';
-    addBtn.addEventListener('click', () => sendReaction(m.id, '❤️'));
-    reactWrap.appendChild(addBtn);
-    bubble.appendChild(reactWrap);
 
     row.appendChild(av);
     row.appendChild(bubble);
-    msgBox.appendChild(row);
-    msgBox.scrollTop = msgBox.scrollHeight;
+    attachBubbleInteractions(row);
+    return row;
   }
 
+  function renderMessageBubble(m) {
+    if (document.querySelector(`[data-msg-id="${m.id}"]`)) return;
+    const emptyEl = document.getElementById('vt-empty-chat');
+    if (emptyEl) emptyEl.remove();
+
+    const wasNearBottom = isNearBottom();
+    const isMe = m.sender_id === MY_USER_ID;
+    const row = buildMessageRow(m, true);
+    msgBox.appendChild(row);
+
+    if (wasNearBottom || isMe) {
+      msgBox.scrollTo({ top: msgBox.scrollHeight, behavior: 'smooth' });
+      unreadWhileScrolled = 0;
+      jumpBtn.classList.remove('visible');
+    } else {
+      unreadWhileScrolled += 1;
+      updateJumpButton();
+    }
+  }
+
+  function spawnHeartBurst(bubble) {
+    const heart = document.createElement('div');
+    heart.className = 'vt-heart-burst';
+    heart.textContent = '❤️';
+    bubble.appendChild(heart);
+    setTimeout(() => heart.remove(), 700);
+  }
+
+  function attachBubbleInteractions(row) {
+    const bubble = row.querySelector('.vt-msg');
+    if (!bubble || bubble.dataset.bound) return;
+    bubble.dataset.bound = '1';
+
+    let lastTap = 0;
+    let pressTimer = null;
+
+    bubble.addEventListener('dblclick', (e) => {
+      if (row.dataset.deleted === '1') return;
+      e.preventDefault();
+      spawnHeartBurst(bubble);
+      sendReaction(Number(row.dataset.msgId), '❤️');
+    });
+
+    bubble.addEventListener('contextmenu', (e) => {
+      if (row.dataset.deleted === '1') return;
+      e.preventDefault();
+      openMessageMenu(row, e.clientX, e.clientY);
+    });
+
+    bubble.addEventListener('touchstart', (e) => {
+      if (row.dataset.deleted === '1') return;
+      const touch = e.touches[0];
+      pressTimer = setTimeout(() => {
+        openMessageMenu(row, touch.clientX, touch.clientY);
+        pressTimer = null;
+      }, 420);
+    }, { passive: true });
+
+    bubble.addEventListener('touchmove', () => {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    }, { passive: true });
+
+    bubble.addEventListener('touchend', (e) => {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+        const now = Date.now();
+        if (now - lastTap < 280 && row.dataset.deleted !== '1') {
+          e.preventDefault();
+          spawnHeartBurst(bubble);
+          sendReaction(Number(row.dataset.msgId), '❤️');
+          lastTap = 0;
+        } else {
+          lastTap = now;
+        }
+      }
+    });
+  }
+
+  document.querySelectorAll('.vt-msg-row').forEach(attachBubbleInteractions);
+
+  // Context / Long-press Menu Logic
+  const menuEl = document.getElementById('vt-msg-menu');
+  const menuBackdrop = document.getElementById('vt-msg-menu-backdrop');
+  let activeMenuRow = null;
+
+  function openMessageMenu(row, x, y) {
+    activeMenuRow = row;
+    const isMe = Number(row.dataset.senderId) === MY_USER_ID;
+    const bodyEl = row.querySelector('.vt-msg-body');
+    const hasText = Boolean(bodyEl && bodyEl.textContent.trim());
+
+    document.getElementById('vt-menu-copy').style.display = hasText ? 'flex' : 'none';
+    document.getElementById('vt-menu-edit').style.display = (isMe && hasText) ? 'flex' : 'none';
+    document.getElementById('vt-menu-delete').style.display = isMe ? 'flex' : 'none';
+
+    const left = Math.min(Math.max(12, x - 120), window.innerWidth - 260);
+    const top = Math.min(Math.max(12, y - 30), window.innerHeight - 250);
+    menuEl.style.left = `${left}px`;
+    menuEl.style.top = `${top}px`;
+    menuBackdrop.classList.add('open');
+    menuEl.classList.add('open');
+  }
+
+  function closeMessageMenu() {
+    menuBackdrop.classList.remove('open');
+    menuEl.classList.remove('open');
+    activeMenuRow = null;
+  }
+
+  menuBackdrop.addEventListener('click', closeMessageMenu);
+
+  document.querySelectorAll('[data-menu-react]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!activeMenuRow) return;
+      const msgId = Number(activeMenuRow.dataset.msgId);
+      sendReaction(msgId, btn.dataset.menuReact);
+      closeMessageMenu();
+    });
+  });
+
+  document.getElementById('vt-menu-reply').addEventListener('click', () => {
+    if (!activeMenuRow) return;
+    const msgId = Number(activeMenuRow.dataset.msgId);
+    const isMe = Number(activeMenuRow.dataset.senderId) === MY_USER_ID;
+    const bodyText = activeMenuRow.querySelector('.vt-msg-body')?.textContent || '📷 Photo';
+    setReply(msgId, isMe ? 'You' : "{{ active_other.get_display_name|escapejs }}", bodyText.slice(0, 50));
+    closeMessageMenu();
+  });
+
+  document.getElementById('vt-menu-copy').addEventListener('click', async () => {
+    if (!activeMenuRow) return;
+    const text = activeMenuRow.querySelector('.vt-msg-body')?.textContent || '';
+    if (text && navigator.clipboard) {
+      try { await navigator.clipboard.writeText(text); } catch (_) {}
+    }
+    closeMessageMenu();
+  });
+
+  document.getElementById('vt-menu-edit').addEventListener('click', () => {
+    if (!activeMenuRow) return;
+    const msgId = Number(activeMenuRow.dataset.msgId);
+    const text = activeMenuRow.querySelector('.vt-msg-body')?.textContent || '';
+    document.getElementById('vt-edit-msg-id').value = msgId;
+    document.getElementById('vt-reply-to-id').value = '';
+    document.getElementById('vt-reply-preview').textContent = `Editing message: ${text.slice(0, 50)}`;
+    document.getElementById('vt-reply-bar').style.display = 'flex';
+    chatInput.value = text;
+    autoResizeInput();
+    chatInput.focus();
+    closeMessageMenu();
+  });
+
+  document.getElementById('vt-menu-delete').addEventListener('click', () => {
+    if (!activeMenuRow) return;
+    const msgId = Number(activeMenuRow.dataset.msgId);
+    if (chatWs && chatWs.readyState === WebSocket.OPEN) {
+      chatWs.send(JSON.stringify({ action: 'delete_message', message_id: msgId }));
+    }
+    closeMessageMenu();
+  });
+
+  // WebSocket Connection
   function connectChatWs() {
     chatWs = new WebSocket(`${proto}//${location.host}/ws/chat/${CONV_ID}/`);
     chatWs.onopen = function () {
       retryDelay = 1200;
-      chatWs.send(JSON.stringify({ action: 'mark_read' }));
+      if (!document.hidden) {
+        chatWs.send(JSON.stringify({ action: 'mark_read' }));
+      }
     };
     chatWs.onmessage = function (e) {
       const data = JSON.parse(e.data);
       if (data.event === 'message') {
         renderMessageBubble(data.message);
         if (data.message.sender_id !== MY_USER_ID && chatWs.readyState === WebSocket.OPEN) {
-          chatWs.send(JSON.stringify({ action: 'mark_read' }));
+          chatWs.send(JSON.stringify({ action: 'ack_delivered', message_id: data.message.id }));
+          if (!document.hidden) {
+            chatWs.send(JSON.stringify({ action: 'mark_read' }));
+          }
         }
       } else if (data.event === 'typing') {
         if (data.is_typing) {
-          typingEl.textContent = `${data.display_name} is typing...`;
+          typingEl.innerHTML = `<span class="vt-typing-wrap"><span class="vt-typing-dots"><span></span><span></span><span></span></span> ${data.display_name} is typing</span>`;
         } else {
           typingEl.innerHTML = defaultPresenceHtml();
         }
+      } else if (data.event === 'presence') {
+        liveOnline = Boolean(data.is_online);
+        liveLastSeen = data.last_seen_label || 'Offline';
+        if (!typingEl.querySelector('.vt-typing-wrap')) {
+          typingEl.innerHTML = defaultPresenceHtml();
+        }
+      } else if (data.event === 'delivered_receipt') {
+        data.message_ids.forEach(id => {
+          const el = document.querySelector(`[data-msg-id="${id}"] .vt-read-status`);
+          if (el && !el.classList.contains('vt-seen')) {
+            el.textContent = '✓✓ Delivered';
+          }
+        });
       } else if (data.event === 'read_receipt') {
         data.message_ids.forEach(id => {
           const el = document.querySelector(`[data-msg-id="${id}"] .vt-read-status`);
-          if (el) el.textContent = 'Seen';
+          if (el) {
+            el.textContent = '✓✓ Seen';
+            el.classList.add('vt-seen');
+          }
         });
       } else if (data.event === 'reaction') {
         const wrap = document.querySelector(`[data-msg-id="${data.message_id}"] .vt-reactions`);
         if (wrap) {
-          wrap.innerHTML = Object.entries(data.reactions)
-            .map(([em, cnt]) => `<button type="button" class="vt-react-btn" onclick="sendReaction(${data.message_id}, '${em}')">${em} ${cnt}</button>`)
-            .join('') + `<button type="button" class="vt-react-btn" onclick="sendReaction(${data.message_id}, '❤️')">+</button>`;
+          wrap.innerHTML = renderReactionsHtml(data.message_id, data.reactions);
+          wrap.querySelectorAll('.vt-react-btn').forEach((b) => b.classList.add('vt-react-pop'));
+        }
+      } else if (data.event === 'message_edited') {
+        const row = document.querySelector(`[data-msg-id="${data.message.id}"]`);
+        if (row) {
+          const bodyEl = row.querySelector('.vt-msg-body');
+          if (bodyEl) bodyEl.textContent = data.message.content;
+          const meta = row.querySelector('.vt-msg-meta');
+          if (meta && !meta.querySelector('.vt-edited-tag')) {
+            const ed = document.createElement('span');
+            ed.className = 'vt-edited-tag';
+            ed.textContent = '(edited)';
+            meta.insertBefore(ed, meta.children[1] || null);
+          }
+        }
+      } else if (data.event === 'message_deleted') {
+        const row = document.querySelector(`[data-msg-id="${data.message_id}"]`);
+        if (row) {
+          row.dataset.deleted = '1';
+          const bubble = row.querySelector('.vt-msg');
+          if (bubble) {
+            bubble.classList.add('vt-msg-deleted');
+            const timeTxt = bubble.querySelector('.vt-msg-meta span')?.textContent || '';
+            bubble.innerHTML = `<div class="vt-msg-body">Message unsent</div><div class="vt-msg-meta"><span>${timeTxt}</span></div>`;
+          }
         }
       }
     };
@@ -299,43 +627,132 @@
   }
   connectChatWs();
 
-  document.getElementById('vt-chat-form').addEventListener('submit', async function (e) {
-    e.preventDefault();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && chatWs && chatWs.readyState === WebSocket.OPEN) {
+      chatWs.send(JSON.stringify({ action: 'mark_read' }));
+    }
+  });
+
+  // Load Older Messages with Skeleton Loader
+  async function loadOlderMessages() {
+    const firstRow = msgBox.querySelector('.vt-msg-row');
+    const loadWrap = document.getElementById('vt-load-older-wrap');
+    if (!firstRow || loadingOlder) return;
+    loadingOlder = true;
+
+    const skeleton = document.createElement('div');
+    skeleton.id = 'vt-older-skeleton';
+    skeleton.innerHTML = `
+      <div class="vt-skeleton-msg"><div class="vt-skeleton vt-skeleton-avatar"></div><div class="vt-skeleton vt-skeleton-bubble"></div></div>
+      <div class="vt-skeleton-msg me"><div class="vt-skeleton vt-skeleton-avatar"></div><div class="vt-skeleton vt-skeleton-bubble" style="width:40%;"></div></div>
+    `;
+    if (loadWrap) loadWrap.after(skeleton);
+
+    const prevHeight = msgBox.scrollHeight;
+    try {
+      const res = await fetch(`${HISTORY_URL}?before_id=${firstRow.dataset.msgId}&limit=30`);
+      const data = await res.json();
+      skeleton.remove();
+      if (data.ok && data.messages) {
+        const frag = document.createDocumentFragment();
+        data.messages.forEach((m) => {
+          if (!document.querySelector(`[data-msg-id="${m.id}"]`)) {
+            frag.appendChild(buildMessageRow(m, false));
+          }
+        });
+        if (loadWrap) loadWrap.after(frag);
+        else msgBox.prepend(frag);
+        msgBox.scrollTop = msgBox.scrollHeight - prevHeight;
+        if (!data.has_more && loadWrap) loadWrap.remove();
+      }
+    } catch (_) {
+      skeleton.remove();
+    } finally {
+      loadingOlder = false;
+    }
+  }
+
+  // Composer Submit (Send or Edit)
+  async function submitChatMessage() {
     const val = chatInput.value.trim();
     const hasImage = imageInput.files && imageInput.files.length > 0;
     const replyId = document.getElementById('vt-reply-to-id').value;
+    const editId = document.getElementById('vt-edit-msg-id').value;
     if (!val && !hasImage) return;
 
-    if (!hasImage && chatWs && chatWs.readyState === WebSocket.OPEN) {
-      chatWs.send(JSON.stringify({ action: 'send_message', content: val, reply_to_id: replyId || null }));
-      chatWs.send(JSON.stringify({ action: 'typing', is_typing: false }));
+    if (editId) {
+      if (chatWs && chatWs.readyState === WebSocket.OPEN) {
+        chatWs.send(JSON.stringify({ action: 'edit_message', message_id: Number(editId), content: val }));
+      }
       chatInput.value = '';
-      clearReply();
+      autoResizeInput();
+      clearComposerMode();
       return;
     }
 
-    // Fallback or image upload via AJAX POST
-    const fd = new FormData();
-    fd.append('csrfmiddlewaretoken', CSRF_TOKEN);
-    fd.append('content', val);
-    if (replyId) fd.append('reply_to_id', replyId);
-    if (hasImage) fd.append('image', imageInput.files[0]);
-    const res = await fetch(SEND_HTTP_URL, {
-      method: 'POST',
-      headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      body: fd,
-    });
-    const data = await res.json();
-    if (data.ok && data.message) {
-      renderMessageBubble(data.message);
+    if (!hasImage && chatWs && chatWs.readyState === WebSocket.OPEN) {
+      chatWs.send(JSON.stringify({
+        action: 'send_message',
+        content: val,
+        reply_to_id: replyId || null,
+        client_nonce: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      }));
+      chatWs.send(JSON.stringify({ action: 'typing', is_typing: false }));
       chatInput.value = '';
-      imageInput.value = '';
-      clearReply();
+      autoResizeInput();
+      clearComposerMode();
+      return;
+    }
+
+    sendBtn.disabled = true;
+    sendBtn.textContent = '…';
+    try {
+      const fd = new FormData();
+      fd.append('csrfmiddlewaretoken', CSRF_TOKEN);
+      fd.append('content', val);
+      if (replyId) fd.append('reply_to_id', replyId);
+      if (hasImage) fd.append('image', imageInput.files[0]);
+      const res = await fetch(SEND_HTTP_URL, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.ok && data.message) {
+        renderMessageBubble(data.message);
+        chatInput.value = '';
+        autoResizeInput();
+        clearAttachment();
+        clearComposerMode();
+      }
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.textContent = '➤';
+    }
+  }
+
+  document.getElementById('vt-chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitChatMessage();
+  });
+
+  function autoResizeInput() {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 112) + 'px';
+    const hasContent = chatInput.value.trim().length > 0 || (imageInput.files && imageInput.files.length > 0);
+    sendBtn.classList.toggle('ready', hasContent);
+  }
+
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submitChatMessage();
     }
   });
 
   let typingTimer = null;
-  chatInput.addEventListener('input', function () {
+  chatInput.addEventListener('input', () => {
+    autoResizeInput();
     if (!chatWs || chatWs.readyState !== WebSocket.OPEN) return;
     chatWs.send(JSON.stringify({ action: 'typing', is_typing: true }));
     clearTimeout(typingTimer);
@@ -346,32 +763,76 @@
     }, 1200);
   });
 
-  function sendReaction(msgId, emoji) {
+  imageInput.addEventListener('change', () => {
+    const file = imageInput.files && imageInput.files[0];
+    if (!file) { clearAttachment(); return; }
+    document.getElementById('vt-attach-name').textContent = file.name;
+    document.getElementById('vt-attach-thumb').src = URL.createObjectURL(file);
+    document.getElementById('vt-attach-bar').style.display = 'flex';
+    autoResizeInput();
+  });
+
+  function clearAttachment() {
+    imageInput.value = '';
+    document.getElementById('vt-attach-bar').style.display = 'none';
+    autoResizeInput();
+  }
+
+  function sendReaction(msgId, emoji, ev) {
+    if (ev) ev.stopPropagation();
     if (chatWs && chatWs.readyState === WebSocket.OPEN) {
       chatWs.send(JSON.stringify({ action: 'react', message_id: msgId, emoji }));
     }
   }
 
   function setReply(id, senderName, snippet) {
+    document.getElementById('vt-edit-msg-id').value = '';
     document.getElementById('vt-reply-to-id').value = id;
     document.getElementById('vt-reply-preview').textContent = `Replying to ${senderName}: ${snippet}`;
     document.getElementById('vt-reply-bar').style.display = 'flex';
     chatInput.focus();
   }
 
-  function clearReply() {
+  function clearComposerMode() {
     document.getElementById('vt-reply-to-id').value = '';
+    document.getElementById('vt-edit-msg-id').value = '';
     document.getElementById('vt-reply-bar').style.display = 'none';
   }
 
-  function toggleEmojiBar() {
-    const bar = document.getElementById('vt-emoji-bar');
-    bar.style.display = bar.style.display === 'flex' ? 'none' : 'flex';
+  function scrollToMessage(id) {
+    const target = document.querySelector(`[data-msg-id="${id}"]`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.add('vt-msg-highlight');
+    setTimeout(() => target.classList.remove('vt-msg-highlight'), 1400);
+  }
+
+  function toggleEmojiPicker(ev) {
+    if (ev) ev.stopPropagation();
+    document.getElementById('vt-emoji-picker').classList.toggle('open');
   }
 
   function insertEmoji(em) {
     chatInput.value += em;
+    autoResizeInput();
     chatInput.focus();
+  }
+
+  document.addEventListener('click', (e) => {
+    const picker = document.getElementById('vt-emoji-picker');
+    if (picker && picker.classList.contains('open') && !picker.contains(e.target)) {
+      picker.classList.remove('open');
+    }
+  });
+
+  function openLightbox(url, ev) {
+    if (ev) ev.stopPropagation();
+    document.getElementById('vt-lightbox-img').src = url;
+    document.getElementById('vt-lightbox').classList.add('open');
+  }
+
+  function closeLightbox() {
+    document.getElementById('vt-lightbox').classList.remove('open');
   }
 </script>
 {% endif %}

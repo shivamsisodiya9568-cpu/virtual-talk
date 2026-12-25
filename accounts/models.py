@@ -64,6 +64,23 @@ class User(AbstractUser):
             return False
         return (timezone.now() - self.last_seen) < timedelta(minutes=5)
 
+    def last_seen_display(self):
+        if self.is_recently_active():
+            return 'Active now'
+        if not self.last_seen:
+            return 'Offline'
+        diff = timezone.now() - self.last_seen
+        mins = int(diff.total_seconds() // 60)
+        if mins < 60:
+            return f'Active {max(1, mins)}m ago'
+        hours = mins // 60
+        if hours < 24:
+            return f'Active {hours}h ago'
+        days = hours // 24
+        if days < 7:
+            return f'Active {days}d ago'
+        return f'Last seen {timezone.localtime(self.last_seen).strftime("%b %d")}'
+
     def is_birthday_today(self):
         if not self.birthday:
             return False

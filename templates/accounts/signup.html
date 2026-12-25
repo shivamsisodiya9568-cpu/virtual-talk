@@ -9,7 +9,7 @@
     <h1 style="font-size:26px;">Create your account</h1>
     <p style="color:var(--vt-muted); margin-bottom:20px;">Join Virtual Talk to unlock your personal 3D room and avatar.</p>
 
-    <form method="post">
+    <form method="post" data-vt-auth-form="Creating your 3D room & avatar...">
       {% csrf_token %}
       {% for field in form %}
         <div class="vt-form-group">

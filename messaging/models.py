@@ -60,8 +60,14 @@ class Message(models.Model):
     )
     content = models.TextField(max_length=2000, blank=True)
     image = models.ImageField(upload_to='chat_images/', blank=True, null=True)
+    is_delivered = models.BooleanField(default=False)
+    delivered_at = models.DateTimeField(null=True, blank=True)
     is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
+    is_edited = models.BooleanField(default=False)
+    edited_at = models.DateTimeField(null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -76,10 +82,11 @@ class Message(models.Model):
     def to_dict(self):
         reply_data = None
         if self.reply_to:
+            reply_content = 'Message unsent' if self.reply_to.is_deleted else (self.reply_to.content or '📷 Image')
             reply_data = {
                 'id': self.reply_to.id,
                 'sender_name': self.reply_to.sender.get_display_name(),
-                'content': (self.reply_to.content or '📷 Image')[:80],
+                'content': reply_content[:80],
             }
         return {
             'id': self.id,
@@ -89,12 +96,15 @@ class Message(models.Model):
             'sender_name': self.sender.get_display_name(),
             'sender_initials': self.sender.initials(),
             'sender_avatar_url': self.sender.avatar_image.url if self.sender.avatar_image else '',
-            'content': self.content,
-            'image_url': self.image.url if self.image else '',
+            'content': '' if self.is_deleted else self.content,
+            'image_url': '' if (self.is_deleted or not self.image) else self.image.url,
             'reply_to': reply_data,
+            'is_delivered': self.is_delivered,
             'is_read': self.is_read,
+            'is_edited': self.is_edited,
+            'is_deleted': self.is_deleted,
             'created_at': self.created_at.strftime('%H:%M'),
-            'reactions': self.reaction_summary(),
+            'reactions': {} if self.is_deleted else self.reaction_summary(),
         }
 
     def __str__(self):
